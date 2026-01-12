@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Hedef Takip: Kişisel Takip ve Planlayıcı",
+    "slug": "hedef-takip",
+    "owner": "uurk55",
+    "scheme": "hedef-takip",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1e2a3a"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hedeftakip.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1e2a3a"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.hedeftakip.app",
+      "statusBar": {
+        "barStyle": "light-content",
+        "backgroundColor": "#1e2a3a"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#137fec",
+          "sounds": [],
+          "androidMode": "default",
+          "androidCollapsedTitle": "Hedef Takip"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3eacd811-13bf-44a8-8831-2e9bd5648c82"
+      }
+    }
+  }
+}
