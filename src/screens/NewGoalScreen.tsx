@@ -1,7 +1,7 @@
 // src/screens/NewGoalScreen.tsx
 import { useMemo, useState, useEffect } from "react";
 import type { ComponentProps } from "react";
-import { View, Pressable, TextInput, ScrollView, Switch, Modal, TouchableOpacity } from "react-native";
+import { View, Pressable, TextInput, ScrollView, Switch, Modal, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 
@@ -12,6 +12,7 @@ import { useGoals } from "../store/goalsStore";
 import type { GoalCategory } from "../store/goalsStore";
 import { GOAL_TEMPLATES, getTemplateById, getTemplatesByCategory, GoalTemplate } from "../data/goalTemplates";
 import type { RootStackParamList } from "../navigation/AppNavigator";
+import { scheduleGoalReminder, registerForPushNotificationsAsync } from "../utils/notifications";
 
 function SegmentedChip({
   label,
@@ -254,28 +255,34 @@ export function NewGoalScreen() {
   };
 
   return (
-    <View
-      style={[styles.screen, { backgroundColor: tokens.colors.background.dark }]}
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={0}
     >
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
-          <ThemedText variant="body" style={{ color: tokens.colors.primary }}>
-            İptal
-          </ThemedText>
-        </Pressable>
-
-        <ThemedText variant="subtitle" style={{ fontSize: 18 }}>
-          Yeni Hedef
-        </ThemedText>
-
-        <View style={{ width: 48 }} />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+      <View
+        style={[styles.screen, { backgroundColor: tokens.colors.background.dark }]}
       >
+        {/* Top bar */}
+        <View style={styles.topBar}>
+          <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
+            <ThemedText variant="body" style={{ color: tokens.colors.primary }}>
+              İptal
+            </ThemedText>
+          </Pressable>
+
+          <ThemedText variant="subtitle" style={{ fontSize: 18 }}>
+            Yeni Hedef
+          </ThemedText>
+
+          <View style={{ width: 48 }} />
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* Şablondan Seç Butonu */}
         <TouchableOpacity
           style={{
@@ -505,7 +512,21 @@ export function NewGoalScreen() {
 
             <Switch
               value={reminder}
-              onValueChange={setReminder}
+              onValueChange={async (value) => {
+                if (value) {
+                  // İzin kontrolü yap
+                  const permission = await registerForPushNotificationsAsync();
+                  if (!permission) {
+                    Alert.alert(
+                      "Bildirim İzni Gerekli",
+                      "Hatırlatıcıları kullanabilmek için bildirim iznini açmanız gerekiyor. Ayarlardan izin verebilirsiniz.",
+                      [{ text: "Tamam" }]
+                    );
+                    return;
+                  }
+                }
+                setReminder(value);
+              }}
               trackColor={{
                 false: "rgba(255,255,255,0.20)",
                 true: tokens.colors.primary,
@@ -531,10 +552,23 @@ export function NewGoalScreen() {
               elevation: canSubmit ? 8 : 0,
             },
           ]}
-          onPress={() => {
+          onPress={async () => {
             if (!canSubmit) return;
 
-            addGoal({
+            // Hatırlatıcı açıksa izin kontrolü yap
+            if (reminder) {
+              const permission = await registerForPushNotificationsAsync();
+              if (!permission) {
+                Alert.alert(
+                  "Bildirim İzni Gerekli",
+                  "Hatırlatıcıları kullanabilmek için bildirim iznini açmanız gerekiyor.",
+                  [{ text: "Tamam" }]
+                );
+                return;
+              }
+            }
+
+            const goalId = addGoal({
               title: title.trim(),
               description: desc.trim() ? desc.trim() : undefined,
               category,
@@ -547,6 +581,18 @@ export function NewGoalScreen() {
               streak: 0,
             });
 
+            // Hatırlatıcı planla
+            if (reminder) {
+              await scheduleGoalReminder(goalId, title.trim(), dueDate, true);
+              Alert.alert(
+                "Hatırlatıcı Ayarlandı! 🔔",
+                dueDate 
+                  ? "Bitiş tarihinden 3 gün önce hatırlatmalar başlayacak."
+                  : "Her gün akşam 20:00'de hatırlatma alacaksın.",
+                [{ text: "Tamam" }]
+              );
+            }
+
             navigation.goBack();
           }}
         >
@@ -558,7 +604,7 @@ export function NewGoalScreen() {
       </ScrollView>
 
       {/* Tarih Seçim Modal */}
-      <Modal visible={showDateModal} transparent animationType="fade">
+      <Modal visible={showDateModal} transparent animationType="fade" onRequestClose={() => setShowDateModal(false)}>
         <View style={{ 
           flex: 1, 
           backgroundColor: "rgba(0,0,0,0.7)", 
@@ -766,7 +812,7 @@ export function NewGoalScreen() {
       </Modal>
 
       {/* Özel Tarih Seçici Modal */}
-      <Modal visible={showCustomDatePicker} transparent animationType="slide">
+      <Modal visible={showCustomDatePicker} transparent animationType="slide" onRequestClose={() => setShowCustomDatePicker(false)}>
         <View style={{ 
           flex: 1, 
           backgroundColor: "rgba(0,0,0,0.7)", 
@@ -887,7 +933,7 @@ export function NewGoalScreen() {
       </Modal>
 
       {/* Adım Ekleme Modal */}
-      <Modal visible={showStepModal} transparent animationType="fade">
+      <Modal visible={showStepModal} transparent animationType="fade" onRequestClose={() => setShowStepModal(false)}>
         <Pressable 
           style={{ 
             flex: 1, 
@@ -940,7 +986,7 @@ export function NewGoalScreen() {
       </Modal>
 
       {/* Şablon Seçim Modal */}
-      <Modal visible={showTemplateModal} animationType="slide" transparent>
+      <Modal visible={showTemplateModal} animationType="slide" transparent onRequestClose={() => setShowTemplateModal(false)}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }}>
           <Pressable style={{ flex: 0.1 }} onPress={() => setShowTemplateModal(false)} />
           <View style={{ 
@@ -964,31 +1010,39 @@ export function NewGoalScreen() {
             </View>
 
             {/* Kategori Filtreleri */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 8, marginBottom: 16 }}>
-              {(["Tümü", "Sağlık", "Kariyer", "Kişisel", "Finans"] as const).map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  style={{
-                    paddingHorizontal: 16,
-                    paddingVertical: 8,
-                    borderRadius: 20,
-                    backgroundColor: selectedTemplateCategory === cat ? tokens.colors.primary : "rgba(255,255,255,0.08)",
-                  }}
-                  onPress={() => setSelectedTemplateCategory(cat)}
-                >
-                  <ThemedText style={{ 
-                    color: selectedTemplateCategory === cat ? "#fff" : tokens.colors.text.secondary,
-                    fontWeight: "600",
-                    fontSize: 14,
-                  }}>
-                    {cat}
-                  </ThemedText>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <View style={{ paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" }}>
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false} 
+                contentContainerStyle={{ paddingHorizontal: 20, gap: 8, paddingVertical: 4 }}
+              >
+                {(["Tümü", "Sağlık", "Kariyer", "Kişisel", "Finans"] as const).map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={{
+                      paddingHorizontal: 20,
+                      paddingVertical: 10,
+                      borderRadius: 20,
+                      backgroundColor: selectedTemplateCategory === cat ? tokens.colors.primary : "rgba(255,255,255,0.08)",
+                      borderWidth: 1,
+                      borderColor: selectedTemplateCategory === cat ? tokens.colors.primary : "rgba(255,255,255,0.1)",
+                    }}
+                    onPress={() => setSelectedTemplateCategory(cat)}
+                  >
+                    <ThemedText style={{ 
+                      color: selectedTemplateCategory === cat ? "#fff" : tokens.colors.text.secondary,
+                      fontWeight: "600",
+                      fontSize: 14,
+                    }}>
+                      {cat}
+                    </ThemedText>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
 
             {/* Şablon Listesi */}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}>
               {(selectedTemplateCategory === "Tümü" 
                 ? GOAL_TEMPLATES 
                 : getTemplatesByCategory(selectedTemplateCategory as GoalCategory)
@@ -1002,6 +1056,7 @@ export function NewGoalScreen() {
                     marginBottom: 12,
                     borderWidth: 1,
                     borderColor: template.color + "30",
+                    minHeight: 80,
                   }}
                   onPress={() => {
                     setTitle(template.title);
@@ -1024,21 +1079,22 @@ export function NewGoalScreen() {
                       alignItems: "center",
                       justifyContent: "center",
                       marginRight: 14,
+                      flexShrink: 0,
                     }}>
                       <Ionicons name={template.icon as any} size={24} color={template.color} />
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
-                        <ThemedText style={{ fontSize: 16, fontWeight: "600", flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4, flexWrap: "wrap" }}>
+                        <ThemedText style={{ fontSize: 15, fontWeight: "600", flexShrink: 1, flexWrap: "wrap" }}>
                           {template.title}
                         </ThemedText>
                         {template.popular && (
-                          <View style={{ backgroundColor: "#F1C40F20", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 }}>
+                          <View style={{ backgroundColor: "#F1C40F20", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, marginLeft: 8 }}>
                             <ThemedText style={{ fontSize: 10, color: "#F1C40F", fontWeight: "600" }}>POPÜLER</ThemedText>
                           </View>
                         )}
                       </View>
-                      <ThemedText color="secondary" style={{ fontSize: 13, marginBottom: 8 }}>
+                      <ThemedText color="secondary" style={{ fontSize: 12, marginBottom: 8, flexWrap: "wrap" }}>
                         {template.description}
                       </ThemedText>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -1065,5 +1121,6 @@ export function NewGoalScreen() {
         </View>
       </Modal>
     </View>
+    </KeyboardAvoidingView>
   );
 }

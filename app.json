@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Hedef Takip: Kişisel Takip ve Planlayıcı",
+    "name": "Hedef Takip: Günlük Planlayıcı ve Alışkanlıklar",
     "slug": "hedef-takip",
     "owner": "uurk55",
     "scheme": "hedef-takip",
@@ -12,7 +12,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1e2a3a"
+      "backgroundColor": "#0f172a"
     },
     "ios": {
       "supportsTablet": true,
@@ -21,13 +21,13 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#1e2a3a"
+        "backgroundColor": "#0f172a"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.hedeftakip.app",
       "statusBar": {
         "barStyle": "light-content",
-        "backgroundColor": "#1e2a3a"
+        "backgroundColor": "#0f172a"
       }
     },
     "web": {
@@ -35,6 +35,12 @@
     },
     "plugins": [
       "expo-font",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-4029517329896897~8372176896"
+        }
+      ],
       [
         "expo-notifications",
         {

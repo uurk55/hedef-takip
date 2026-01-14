@@ -1,5 +1,5 @@
 // src/screens/SettingsScreen.tsx
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   ScrollView,
@@ -7,9 +7,8 @@ import {
   StyleSheet,
   Switch,
   Alert,
-  ActivityIndicator,
-  Image,
   Linking,
+  TextInput,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,6 +17,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { ThemedText } from "../ui/ThemedText";
 import { useSettings } from "../store/settingsStore";
 import { useGoals } from "../store/goalsStore";
+import { BannerAd } from "../ui/BannerAd";
 
 const APP_VERSION = "1.0.0";
 const BUILD_NUMBER = "1";
@@ -25,8 +25,10 @@ const BUILD_NUMBER = "1";
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
-  const { user, isLoading, settings, signInWithGoogle, signOut, updateSettings, resetAllData } = useSettings();
+  const { settings, updateSettings, resetAllData, updateUserName } = useSettings();
   const { clearAllGoals, userProgress, getLevelTitle, getLevelIcon, getXPForNextLevel, getCurrentLevelXP } = useGoals();
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [tempName, setTempName] = useState(settings.userName);
 
   const colors = {
     background: tokens.colors.background.dark,
@@ -41,29 +43,6 @@ export function SettingsScreen() {
   const xpForNextLevel = getXPForNextLevel();
   const currentLevelXP = getCurrentLevelXP();
   const levelProgress = xpForNextLevel > 0 ? (currentLevelXP / xpForNextLevel) * 100 : 0;
-
-  const handleGoogleSignIn = async () => {
-    try {
-      await signInWithGoogle();
-    } catch (error) {
-      // Hata zaten settingsStore'da handle ediliyor
-    }
-  };
-
-  const handleSignOut = () => {
-    Alert.alert(
-      "Çıkış Yap",
-      "Çıkış yapmak istediğinize emin misiniz? Yerel verileriniz silinmeyecek.",
-      [
-        { text: "İptal", style: "cancel" },
-        { 
-          text: "Çıkış Yap", 
-          style: "destructive",
-          onPress: signOut 
-        },
-      ]
-    );
-  };
 
   const handleResetData = () => {
     Alert.alert(
@@ -93,8 +72,9 @@ export function SettingsScreen() {
       "• Günlük seri takibi\n" +
       "• İlerleme raporları\n" +
       "• Bildirim hatırlatıcıları\n" +
-      "• Bulut yedekleme\n\n" +
-      "© 2024 Hedef Takip. Tüm hakları saklıdır.",
+      "• Seviye ve XP sistemi\n" +
+      "• Ödüllü reklamlar\n\n" +
+      "© 2026 Hedef Takip. Tüm hakları saklıdır.",
       [{ text: "Tamam" }]
     );
   };
@@ -103,22 +83,16 @@ export function SettingsScreen() {
     Alert.alert(
       "Gizlilik Politikası",
       "Gizlilik Politikası\n\n" +
-      "Son Güncelleme: Ocak 2024\n\n" +
+      "Son Güncelleme: Ocak 2026\n\n" +
       "1. Veri Toplama\n" +
       "Hedef Takip uygulaması, yalnızca uygulamanın işlevselliği için gerekli olan verileri toplar. Hedefleriniz, ilerlemeniz ve ayarlarınız cihazınızda yerel olarak saklanır.\n\n" +
       "2. Veri Güvenliği\n" +
-      "Google ile giriş yaptığınızda, verileriniz şifreli olarak buluta yedeklenir ve yalnızca sizin erişiminize açıktır.\n\n" +
-      "3. Üçüncü Taraf Paylaşımı\n" +
-      "Kişisel verileriniz hiçbir koşulda üçüncü taraflarla paylaşılmaz veya satılmaz.\n\n" +
-      "4. İletişim\n" +
-      "Sorularınız için: destek@hedeftakip.com",
-      [
-        { text: "Tamam" },
-        { 
-          text: "E-posta Gönder", 
-          onPress: () => Linking.openURL("mailto:destek@hedeftakip.com") 
-        },
-      ]
+      "Verileriniz cihazınızda güvenli bir şekilde saklanır. Hiçbir veri sunucularımıza gönderilmez.\n\n" +
+      "3. Reklamlar\n" +
+      "Uygulama, Google AdMob üzerinden reklamlar gösterir. Reklam hizmeti sağlayıcıları, size daha alakalı reklamlar sunmak için belirli bilgileri toplayabilir. Daha fazla bilgi için Google'ın gizlilik politikasını inceleyebilirsiniz.\n\n" +
+      "4. Üçüncü Taraf Paylaşımı\n" +
+      "Kişisel verileriniz hiçbir koşulda üçüncü taraflarla paylaşılmaz veya satılmaz.",
+      [{ text: "Tamam" }]
     );
   };
 
@@ -126,86 +100,100 @@ export function SettingsScreen() {
     <View style={[s.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       {/* Header */}
       <View style={s.header}>
-        <ThemedText style={{ fontSize: 28, fontWeight: "700" }}>Ayarlar</ThemedText>
+        <ThemedText style={{ fontSize: 28, fontWeight: "700", textAlign: "center" }}>Ayarlar</ThemedText>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Profil Kartı */}
-        {user ? (
-          // Giriş yapılmış
-          <View style={[s.profileCard, { backgroundColor: colors.surface }]}>
-            <View style={s.profileImageContainer}>
-              {user.photoUrl ? (
-                <Image source={{ uri: user.photoUrl }} style={s.profileImage} />
+        {/* Üst Banner Reklam */}
+        <View style={{ marginHorizontal: 20, marginBottom: 20 }}>
+          <BannerAd />
+        </View>
+
+        {/* İsim Kartı - Her zaman göster */}
+        <View style={[s.nameCard, { backgroundColor: colors.surface }]}>
+          <View style={s.nameHeader}>
+            <View style={[s.nameIconContainer, { backgroundColor: "rgba(147, 51, 234, 0.2)" }]}>
+              <Ionicons name="person" size={24} color="#9333ea" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 14 }}>
+              <ThemedText color="secondary" style={{ fontSize: 12 }}>Merhaba,</ThemedText>
+              {isEditingName ? (
+                <TextInput
+                  value={tempName}
+                  onChangeText={setTempName}
+                  placeholder="İsmini gir..."
+                  placeholderTextColor={colors.textSecondary}
+                  style={{
+                    fontSize: 20,
+                    fontWeight: "700",
+                    color: colors.text,
+                    paddingVertical: 4,
+                    borderBottomWidth: 2,
+                    borderBottomColor: colors.primary,
+                  }}
+                  autoFocus
+                  onBlur={() => {
+                    if (tempName.trim()) {
+                      updateUserName(tempName.trim());
+                    }
+                    setIsEditingName(false);
+                  }}
+                  onSubmitEditing={() => {
+                    if (tempName.trim()) {
+                      updateUserName(tempName.trim());
+                    }
+                    setIsEditingName(false);
+                  }}
+                />
               ) : (
-                <View style={[s.profileImagePlaceholder, { backgroundColor: colors.primary }]}>
-                  <ThemedText style={{ fontSize: 28, fontWeight: "700", color: "#fff" }}>
-                    {user.name.charAt(0).toUpperCase()}
-                  </ThemedText>
-                </View>
+                <ThemedText style={{ fontSize: 20, fontWeight: "700" }}>
+                  {settings.userName || "İsmini ekle"}
+                </ThemedText>
               )}
-              <View style={s.verifiedBadge}>
-                <Ionicons name="checkmark" size={12} color="#fff" />
-              </View>
             </View>
-            
-            <ThemedText style={{ fontSize: 20, fontWeight: "700", marginTop: 16 }}>
-              {user.name}
-            </ThemedText>
-            <ThemedText color="secondary" style={{ fontSize: 14, marginTop: 4 }}>
-              {user.email}
-            </ThemedText>
-
-            <View style={s.syncBadge}>
-              <Ionicons name="cloud-done" size={16} color={colors.primary} />
-              <ThemedText style={{ fontSize: 13, color: colors.primary, marginLeft: 6 }}>
-                Verileriniz Google ile senkronize ediliyor
-              </ThemedText>
-            </View>
-
             <TouchableOpacity 
-              style={[s.signOutButton, { backgroundColor: "rgba(255,255,255,0.08)" }]}
-              onPress={handleSignOut}
+              onPress={() => {
+                setTempName(settings.userName);
+                setIsEditingName(true);
+              }}
+              style={{ padding: 8 }}
             >
-              <Ionicons name="log-out-outline" size={20} color={colors.text} />
-              <ThemedText style={{ marginLeft: 8, fontWeight: "600" }}>Çıkış Yap</ThemedText>
+              <Ionicons name="pencil" size={20} color={colors.primary} />
             </TouchableOpacity>
           </View>
-        ) : (
-          // Giriş yapılmamış
-          <View style={[s.profileCard, { backgroundColor: colors.surface }]}>
-            <View style={[s.googleIconContainer, { backgroundColor: "rgba(255,255,255,0.1)" }]}>
-              <Ionicons name="logo-google" size={32} color="#fff" />
-            </View>
-            
-            <ThemedText style={{ fontSize: 18, fontWeight: "700", marginTop: 16 }}>
-              Verilerini Buluta Yedekle
-            </ThemedText>
-            <ThemedText color="secondary" style={{ fontSize: 14, marginTop: 8, textAlign: "center", paddingHorizontal: 20 }}>
-              Hesabını bağlayarak hedeflerini hiçbir zaman kaybetme.
-            </ThemedText>
-
-            <TouchableOpacity 
-              style={[s.googleButton, { backgroundColor: colors.primary }]}
-              onPress={handleGoogleSignIn}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <>
-                  <Ionicons name="logo-google" size={20} color="#fff" />
-                  <ThemedText style={{ color: "#fff", fontWeight: "600", marginLeft: 10, fontSize: 16 }}>
-                    Google ile Giriş Yap
-                  </ThemedText>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
+        </View>
 
         {/* SEVİYE VE XP */}
-        <ThemedText color="secondary" style={s.sectionTitle}>SEVİYE VE XP</ThemedText>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 20, marginTop: 28, marginBottom: 10 }}>
+          <ThemedText color="secondary" style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.5 }}>
+            SEVİYE VE XP
+          </ThemedText>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert(
+                "Seviye ve XP Sistemi",
+                "🎯 Hedef Takip'te yaptığın her aktivite sana XP (deneyim puanı) kazandırır!\n\n" +
+                "📊 XP Kazanma Yolları:\n" +
+                "• Adım tamamla: +10 XP\n" +
+                "• Hedef tamamla: +100 XP\n" +
+                "• Günlük giriş: +20 XP\n\n" +
+                "⭐ Seviye Atlama:\n" +
+                "Yeterli XP topladığında seviye atlarsın! Her seviye yeni bir unvan getirir.\n\n" +
+                "🏆 Unvanlar:\n" +
+                "Seviye 1-4: Başlangıç\n" +
+                "Seviye 5-9: Gelişen\n" +
+                "Seviye 10-19: Deneyimli\n" +
+                "Seviye 20-29: Uzman\n" +
+                "Seviye 30+: Efsane\n\n" +
+                "Hedeflerini tamamlayarak seviye atla ve unvanını yükselt! 🚀",
+                [{ text: "Anladım" }]
+              );
+            }}
+            style={{ padding: 4 }}
+          >
+            <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
         <View style={[s.levelCard, { backgroundColor: colors.surface }]}>
           <View style={s.levelHeader}>
             <View style={[s.levelIconContainer, { backgroundColor: "#F1C40F20" }]}>
@@ -274,9 +262,9 @@ export function SettingsScreen() {
               <Ionicons name="notifications" size={18} color="#fbbf24" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <ThemedText>Günlük Hatırlatıcılar</ThemedText>
+              <ThemedText>Bildirimler</ThemedText>
               <ThemedText color="secondary" style={{ fontSize: 12, marginTop: 2 }}>
-                Hedeflerini güncellemeyi unutma
+                {settings.dailyReminders ? "Bildirimler açık" : "Bildirimler kapalı"}
               </ThemedText>
             </View>
             <Switch
@@ -352,7 +340,12 @@ export function SettingsScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 100 }} />
+        {/* Alt Banner Reklam */}
+        <View style={{ marginHorizontal: 20, marginTop: 20 }}>
+          <BannerAd />
+        </View>
+
+        <View style={{ height: 90 }} />
       </ScrollView>
     </View>
   );
@@ -363,76 +356,24 @@ const s = StyleSheet.create({
   header: {
     paddingHorizontal: 20,
     paddingVertical: 16,
+    alignItems: "center",
   },
-  profileCard: {
+  nameCard: {
     marginHorizontal: 20,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: "center",
+    marginBottom: 16,
+    borderRadius: 16,
+    padding: 16,
   },
-  profileImageContainer: {
-    position: "relative",
-  },
-  profileImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-  },
-  profileImagePlaceholder: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  verifiedBadge: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "#22c55e",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-    borderColor: "#1a1a1a",
-  },
-  syncBadge: {
+  nameHeader: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: "rgba(19, 127, 236, 0.15)",
   },
-  signOutButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    width: "100%",
-  },
-  googleIconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  googleButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
+  nameIconContainer: {
+    width: 48,
+    height: 48,
     borderRadius: 14,
-    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
   },
   sectionTitle: {
     fontSize: 12,

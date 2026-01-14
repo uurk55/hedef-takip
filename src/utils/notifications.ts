@@ -52,6 +52,90 @@ export async function scheduleDailyReminder(goalTitle: string, streak: number) {
   });
 }
 
+// Hedef bazlı hatırlatıcı planla
+export async function scheduleGoalReminder(
+  goalId: string,
+  goalTitle: string,
+  dueDate: string | null,
+  enabled: boolean
+): Promise<void> {
+  // Bu hedefin mevcut bildirimlerini iptal et
+  const scheduledNotifications = await Notifications.getAllScheduledNotificationsAsync();
+  for (const notification of scheduledNotifications) {
+    if (notification.content.data?.goalId === goalId) {
+      await Notifications.cancelScheduledNotificationAsync(notification.identifier);
+    }
+  }
+
+  if (!enabled) return;
+
+  // Bildirim izni kontrol et
+  const permission = await registerForPushNotificationsAsync();
+  if (!permission) return;
+
+  if (dueDate) {
+    // Bitiş tarihi VAR - Son 3 gün bildirim gönder
+    const endDate = new Date(dueDate);
+    endDate.setHours(20, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const daysUntilDue = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+    // Son 3 gün için bildirimler planla
+    const reminderMessages = [
+      `"${goalTitle}" hedefine 3 gün kaldı! Bugün neler yaptın? 💪`,
+      `"${goalTitle}" hedefine 2 gün kaldı! Son sprint zamanı! 🏃`,
+      `"${goalTitle}" hedefine son gün! Bitirmek için harekete geç! 🎯`,
+    ];
+
+    for (let i = 3; i >= 1; i--) {
+      const notificationDate = new Date(endDate);
+      notificationDate.setDate(notificationDate.getDate() - i);
+      notificationDate.setHours(20, 0, 0, 0);
+
+      // Sadece gelecekteki tarihleri planla
+      if (notificationDate > new Date()) {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: "Hedefine Az Kaldı! ⏰",
+            body: reminderMessages[3 - i],
+            data: { type: "goal_reminder", goalId },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: notificationDate,
+          },
+        });
+      }
+    }
+  } else {
+    // Bitiş tarihi YOK - Her gün akşam 20:00'de hatırlat
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Günlük Hatırlatma 📋",
+        body: `"${goalTitle}" hedefini bugün güncellemeyi unutma!`,
+        data: { type: "goal_reminder", goalId },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour: 20,
+        minute: 0,
+      },
+    });
+  }
+}
+
+// Tüm hedef hatırlatıcılarını iptal et
+export async function cancelGoalReminders(goalId: string): Promise<void> {
+  const scheduledNotifications = await Notifications.getAllScheduledNotificationsAsync();
+  for (const notification of scheduledNotifications) {
+    if (notification.content.data?.goalId === goalId) {
+      await Notifications.cancelScheduledNotificationAsync(notification.identifier);
+    }
+  }
+}
+
 // Seri uyarısı bildirimi
 export async function scheduleStreakWarning(goalTitle: string, streak: number) {
   await Notifications.scheduleNotificationAsync({
@@ -130,12 +214,18 @@ export function getMotivationQuotes(): string[] {
   ];
 }
 
-// Günün sözünü al (her gün aynı söz)
-export function getDailyQuote(): string {
+// Günün sözünü al (her gün aynı söz) - isimle kişiselleştirilebilir
+export function getDailyQuote(userName?: string): string {
   const quotes = getMotivationQuotes();
   const today = new Date();
   const dayOfYear = Math.floor(
     (today.getTime() - new Date(today.getFullYear(), 0, 0).getTime()) / 86400000
   );
-  return quotes[dayOfYear % quotes.length];
+  const quote = quotes[dayOfYear % quotes.length];
+  
+  // İsim varsa kişiselleştir
+  if (userName && userName.trim()) {
+    return `${userName}, ${quote.charAt(0).toLowerCase()}${quote.slice(1)}`;
+  }
+  return quote;
 }

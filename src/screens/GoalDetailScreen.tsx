@@ -11,6 +11,8 @@ import {
   Animated,
   StyleSheet,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -249,34 +251,43 @@ export function GoalDetailScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={[s.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      {/* Header Bar: Geri + "Hedef Detayı" + Üç Nokta Menü */}
-      <View style={s.headerBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={s.headerLeft}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-          <ThemedText style={s.headerTitle}>Hedef Detayı</ThemedText>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowMenu(true)}>
-          <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Title Row: İkon + Başlık + Yıldız */}
-      <View style={s.titleRow}>
-        <View style={[s.catIcon, { backgroundColor: catColor }]}>
-          <Ionicons name={catIcon} size={20} color="#fff" />
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={0}
+    >
+      <View style={[s.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+        {/* Header Bar: Geri + "Hedef Detayı" + Üç Nokta Menü */}
+        <View style={s.headerBar}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={s.headerLeft}>
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
+            <ThemedText style={s.headerTitle}>Hedef Detayı</ThemedText>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowMenu(true)}>
+            <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
+          </TouchableOpacity>
         </View>
-        <ThemedText style={s.goalTitle} numberOfLines={1}>{goal.title}</ThemedText>
-        <TouchableOpacity onPress={() => toggleFocusGoal(id)}>
-          <Ionicons 
-            name={isFavorite ? "star" : "star-outline"} 
-            size={24} 
-            color={isFavorite ? "#fbbf24" : colors.textSecondary} 
-          />
-        </TouchableOpacity>
-      </View>
 
-      <ScrollView style={s.content} showsVerticalScrollIndicator={false}>
+        {/* Title Row: İkon + Başlık + Yıldız */}
+        <View style={s.titleRow}>
+          <View style={[s.catIcon, { backgroundColor: catColor }]}>
+            <Ionicons name={catIcon} size={20} color="#fff" />
+          </View>
+          <ThemedText style={s.goalTitle} numberOfLines={1}>{goal.title}</ThemedText>
+          <TouchableOpacity onPress={() => toggleFocusGoal(id)}>
+            <Ionicons 
+              name={isFavorite ? "star" : "star-outline"} 
+              size={24} 
+              color={isFavorite ? "#fbbf24" : colors.textSecondary} 
+            />
+          </TouchableOpacity>
+        </View>
+
+      <ScrollView 
+        style={s.content} 
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Birleşik Progress Card + Stats */}
         <View style={[s.progressCard, { backgroundColor: colors.surface }]}>
           {/* Progress Ring */}
@@ -368,7 +379,7 @@ export function GoalDetailScreen({ navigation, route }: Props) {
       </View>
 
       {/* Add Step Modal */}
-      <Modal visible={showAddModal} transparent animationType="fade">
+      <Modal visible={showAddModal} transparent animationType="fade" onRequestClose={() => setShowAddModal(false)}>
         <View style={s.modalBackdrop}>
           <Pressable style={s.modalOverlay} onPress={() => setShowAddModal(false)} />
           <View style={[s.modalCard, { backgroundColor: colors.surface }]}>
@@ -394,7 +405,7 @@ export function GoalDetailScreen({ navigation, route }: Props) {
       </Modal>
 
       {/* Menu Modal */}
-      <Modal visible={showMenu} transparent animationType="fade">
+      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
         <Pressable style={s.menuBackdrop} onPress={() => setShowMenu(false)}>
           <View style={[s.menuCard, { backgroundColor: colors.surface, top: insets.top + 50 }]}>
             <TouchableOpacity style={s.menuItem} onPress={handleDeleteGoal}>
@@ -405,6 +416,7 @@ export function GoalDetailScreen({ navigation, route }: Props) {
         </Pressable>
       </Modal>
     </View>
+    </KeyboardAvoidingView>
   );
 }
 

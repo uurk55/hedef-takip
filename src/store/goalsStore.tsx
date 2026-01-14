@@ -86,6 +86,10 @@ type GoalsState = {
   updateGoalDescription: (id: string, description: string) => void;
   clearAllGoals: () => void;
 
+  // Seri Kurtarma (Reklam ödülü)
+  rescueStreak: (goalId: string) => void;
+  hasIncompleteGoalToday: () => boolean;
+
   // XP ve Seviye
   userProgress: UserProgress;
   addXP: (amount: number, type: XPEvent["type"]) => void;
@@ -307,6 +311,30 @@ export function GoalsProvider({ children }: { children: React.ReactNode }) {
     _setFocusGoalId(null);
   }, []);
 
+  // Seri kurtarma - bugün tamamlanmamış hedefin serisini koru
+  const rescueStreak = useCallback((goalId: string) => {
+    setGoals((prev) =>
+      prev.map((g) => {
+        if (g.id !== goalId) return g;
+        const today = new Date().toISOString().split('T')[0];
+        return {
+          ...g,
+          lastUpdatedAt: today,
+          streak: (g.streak || 0) + 1,
+        };
+      })
+    );
+  }, []);
+
+  // Bugün tamamlanmamış hedef var mı kontrol et
+  const hasIncompleteGoalToday = useCallback(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return goals.some((g) => {
+      // Aktif hedef ve bugün güncellenmemiş
+      return g.status === "active" && g.lastUpdatedAt !== today;
+    });
+  }, [goals]);
+
   // ✅ DÜZELTME: yeni hedef eklenince focus değişmesin
   const addGoal = useCallback((g: Omit<Goal, "id">) => {
     const id = uid();
@@ -516,6 +544,10 @@ export function GoalsProvider({ children }: { children: React.ReactNode }) {
       updateGoalDescription,
       clearAllGoals,
 
+      // Seri Kurtarma
+      rescueStreak,
+      hasIncompleteGoalToday,
+
       // XP ve Seviye
       userProgress,
       addXP,
@@ -543,6 +575,8 @@ export function GoalsProvider({ children }: { children: React.ReactNode }) {
       updateGoalTitle,
       updateGoalDescription,
       clearAllGoals,
+      rescueStreak,
+      hasIncompleteGoalToday,
       userProgress,
       addXP,
       lastXPEvent,

@@ -1,5 +1,6 @@
 // src/screens/HomeScreen.tsx
-import { View, Pressable, ImageBackground, FlatList, Modal, Dimensions, ScrollView, TouchableOpacity } from "react-native";
+import React, { useState, useRef } from "react";
+import { View, Pressable, ImageBackground, FlatList, Modal, ScrollView, TouchableOpacity, Alert, useWindowDimensions } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { ThemedText } from "../ui/ThemedText";
 import { PrimaryButton } from "../ui/PrimaryButton";
@@ -7,12 +8,14 @@ import { styles } from "./home.styles";
 import { useGoals } from "../store/goalsStore";
 import { useSettings } from "../store/settingsStore";
 import { Ionicons } from "@expo/vector-icons";
-import { useState, useRef } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/AppNavigator";
 import { getDailyQuote } from "../utils/notifications";
 import { getPopularTemplates, GoalTemplate } from "../data/goalTemplates";
+import { BannerAd } from "../ui/BannerAd";
+import { RewardModal, RewardType } from "../ui/RewardModal";
+import { showRewardedAd, isRewardedAdReady, loadRewardedAd } from "../utils/admob";
 
 // Helper Functions
 function getCategoryIcon(category: string) {
@@ -138,10 +141,11 @@ function ProgressBar({ value }: { value: number }) {
 
 export function HomeScreen() {
   const { tokens } = useTheme();
-  const { goals, stats, focusGoal, focusGoalId, deleteGoal } = useGoals();
-  const { settings } = useSettings();
+  const { goals, stats, focusGoal, focusGoalId, deleteGoal, addXP, rescueStreak, hasIncompleteGoalToday } = useGoals();
+  const { settings, addExtraMotivations, getBonusMotivations } = useSettings();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const dailyQuote = getDailyQuote();
+  const dailyQuote = getDailyQuote(settings.userName);
+  const { height: screenHeight } = useWindowDimensions();
 
   const [showAllGoals, setShowAllGoals] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(["Sağlık", "Kariyer", "Kişisel", "Finans"]);
@@ -157,9 +161,80 @@ export function HomeScreen() {
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [showModalMenu, setShowModalMenu] = useState(false);
+  const [showRewardModal, setShowRewardModal] = useState(false);
+  const [isLoadingAd, setIsLoadingAd] = useState(false);
+  const [pendingReward, setPendingReward] = useState<RewardType | null>(null);
+  const [bonusMotivations, setBonusMotivations] = useState<string[]>([]);
   const categoryButtonRef = useRef<View>(null);
   const sortButtonRef = useRef<View>(null);
-  const screenHeight = Dimensions.get("window").height;
+
+  // Bonus motivasyonları yükle
+  React.useEffect(() => {
+    const bonus = getBonusMotivations();
+    setBonusMotivations(bonus);
+  }, [settings.bonusMotivations]);
+
+  // Hediye butonuna basınca modal aç
+  const handleGiftPress = () => {
+    setShowRewardModal(true);
+  };
+
+  // Ödül seçildiğinde reklam göster
+  const handleSelectReward = async (type: RewardType) => {
+    setShowRewardModal(false);
+    setPendingReward(type);
+    
+    // Reklam yükle ve göster
+    setIsLoadingAd(true);
+    
+    if (!isRewardedAdReady()) {
+      try {
+        await loadRewardedAd();
+      } catch (error) {
+        Alert.alert("Hata", "Reklam yüklenemedi. Lütfen daha sonra tekrar deneyin.");
+        setIsLoadingAd(false);
+        setPendingReward(null);
+        return;
+      }
+    }
+
+    try {
+      const rewarded = await showRewardedAd();
+      setIsLoadingAd(false);
+      
+      if (rewarded) {
+        // Ödülü ver
+        await giveReward(type);
+      }
+    } catch (error) {
+      Alert.alert("Hata", "Reklam gösterilemedi. Lütfen daha sonra tekrar deneyin.");
+      setIsLoadingAd(false);
+    }
+    
+    setPendingReward(null);
+  };
+
+  // Ödülü ver
+  const giveReward = async (type: RewardType) => {
+    switch (type) {
+      case "xp":
+        addXP(50, "goal_complete");
+        Alert.alert("Tebrikler!", "+50 XP kazandın!");
+        break;
+      case "streak":
+        const activeGoal = goals.find(g => g.status === "active");
+        if (activeGoal) {
+          rescueStreak(activeGoal.id);
+          Alert.alert("Tebrikler!", "Serin kurtarıldı!");
+        }
+        break;
+      case "motivation":
+        const newMotivations = await addExtraMotivations();
+        setBonusMotivations(newMotivations);
+        Alert.alert("Tebrikler!", "3 yeni motivasyon sözü eklendi! Ana sayfada görebilirsin.");
+        break;
+    }
+  };
 
   const sortedGoals = [...goals]
     .filter((g) => selectedCategories.includes(g.category))
@@ -197,6 +272,21 @@ export function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: tokens.colors.background.dark }]}>
+      {/* Sabit Header */}
+      <View style={{ 
+        paddingHorizontal: 18, 
+        paddingTop: 22, 
+        paddingBottom: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: "rgba(255,255,255,0.06)",
+        alignItems: "center",
+        justifyContent: "center",
+      }}>
+        <ThemedText variant="title" style={[styles.screenTitle, { textAlign: "center" }]}>
+          Hedeflerim
+        </ThemedText>
+      </View>
+
       <FlatList
         data={sortedGoals}
         keyExtractor={(g) => g.id}
@@ -204,35 +294,11 @@ export function HomeScreen() {
         contentContainerStyle={styles.otherList}
         scrollIndicatorInsets={{ bottom: 0 }}
         ListHeaderComponent={
-          <View style={[styles.content, { backgroundColor: tokens.colors.background.dark }]}>
-            {/* Header */}
-            <View style={styles.headerRow}>
-              <ThemedText variant="title" style={styles.screenTitle}>
-                Hedeflerim
-              </ThemedText>
+          <View style={[styles.content, { backgroundColor: tokens.colors.background.dark, paddingTop: 0 }]}>
+            {/* Üst Banner Reklam */}
+            <View style={{ marginTop: 20, marginBottom: 20 }}>
+              <BannerAd />
             </View>
-
-            {/* Günün Sözü Kartı */}
-            {settings.motivationQuotes && (
-              <View style={{
-                backgroundColor: "rgba(147, 51, 234, 0.15)",
-                borderRadius: 16,
-                padding: 16,
-                marginBottom: 20,
-                borderLeftWidth: 4,
-                borderLeftColor: "#9333ea",
-              }}>
-                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
-                  <Ionicons name="sparkles" size={18} color="#9333ea" />
-                  <ThemedText style={{ fontSize: 13, fontWeight: "600", color: "#9333ea", marginLeft: 6 }}>
-                    GÜNÜN SÖZÜ
-                  </ThemedText>
-                </View>
-                <ThemedText style={{ fontSize: 15, lineHeight: 22, fontStyle: "italic" }}>
-                  "{dailyQuote}"
-                </ThemedText>
-              </View>
-            )}
 
             {/* Hızlı Başla - Sadece hedef yoksa veya az hedef varsa göster */}
             {goals.length < 3 && (
@@ -257,6 +323,7 @@ export function HomeScreen() {
                       key={template.id}
                       style={{
                         width: 160,
+                        minHeight: 160,
                         backgroundColor: tokens.colors.surface.dark,
                         borderRadius: 16,
                         padding: 16,
@@ -276,10 +343,10 @@ export function HomeScreen() {
                       }}>
                         <Ionicons name={template.icon as any} size={20} color={template.color} />
                       </View>
-                      <ThemedText style={{ fontSize: 14, fontWeight: "600", marginBottom: 4 }} numberOfLines={2}>
+                      <ThemedText style={{ fontSize: 13, fontWeight: "600", marginBottom: 4, flexWrap: "wrap" }} numberOfLines={2}>
                         {template.title}
                       </ThemedText>
-                      <ThemedText color="secondary" style={{ fontSize: 12 }} numberOfLines={2}>
+                      <ThemedText color="secondary" style={{ fontSize: 11, flexWrap: "wrap" }} numberOfLines={2}>
                         {template.description}
                       </ThemedText>
                       <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
@@ -293,6 +360,59 @@ export function HomeScreen() {
                 </ScrollView>
                 <View style={{ height: 16 }} />
               </>
+            )}
+
+            {/* Günün Sözü Kartı */}
+            {settings.motivationQuotes && (
+              <View style={{
+                backgroundColor: "rgba(147, 51, 234, 0.15)",
+                borderRadius: 16,
+                padding: 16,
+                marginBottom: 20,
+                borderLeftWidth: 4,
+                borderLeftColor: "#9333ea",
+              }}>
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
+                  <Ionicons name="sparkles" size={18} color="#9333ea" />
+                  <ThemedText style={{ fontSize: 13, fontWeight: "600", color: "#9333ea", marginLeft: 6 }}>
+                    GÜNÜN SÖZÜ
+                  </ThemedText>
+                </View>
+                <ThemedText style={{ fontSize: 15, lineHeight: 22, fontStyle: "italic" }}>
+                  "{dailyQuote}"
+                </ThemedText>
+              </View>
+            )}
+
+            {/* Bonus Motivasyon Kartı - Reklam ödülü */}
+            {bonusMotivations.length > 0 && (
+              <View style={{
+                backgroundColor: "rgba(241, 196, 15, 0.15)",
+                borderRadius: 16,
+                padding: 16,
+                marginBottom: 20,
+                borderLeftWidth: 4,
+                borderLeftColor: "#F1C40F",
+              }}>
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+                  <Ionicons name="gift" size={18} color="#F1C40F" />
+                  <ThemedText style={{ fontSize: 13, fontWeight: "600", color: "#F1C40F", marginLeft: 6 }}>
+                    BONUS MOTİVASYON
+                  </ThemedText>
+                </View>
+                {bonusMotivations.map((motivation, index) => (
+                  <View key={index} style={{ 
+                    marginBottom: index < bonusMotivations.length - 1 ? 12 : 0,
+                    paddingBottom: index < bonusMotivations.length - 1 ? 12 : 0,
+                    borderBottomWidth: index < bonusMotivations.length - 1 ? 1 : 0,
+                    borderBottomColor: "rgba(241, 196, 15, 0.2)",
+                  }}>
+                    <ThemedText style={{ fontSize: 14, lineHeight: 20, fontStyle: "italic" }}>
+                      "{motivation}"
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
             )}
 
             {/* Stats */}
@@ -351,18 +471,20 @@ export function HomeScreen() {
                     </ThemedText>
                   </View>
                   <ProgressBar value={focusPct / 100} />
-                  <View style={styles.imageTopMargin}>
-                    <ImageBackground
-                      source={require("../../assets/motivation.png")}
-                      style={styles.image}
-                      imageStyle={{ borderRadius: 16, opacity: 0.9 }}
-                    >
-                      <View style={styles.imageOverlay}>
-                        <View style={styles.buttonWrap}>
-                          <PrimaryButton title="Odak hedefi aç" onPress={() => focus && navigation.navigate("GoalDetail", { id: focus.id })} />
-                        </View>
-                      </View>
-                    </ImageBackground>
+                  <View style={{
+                    marginTop: 16,
+                    height: 120,
+                    borderRadius: 16,
+                    backgroundColor: "rgba(19, 127, 236, 0.15)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderWidth: 1,
+                    borderColor: "rgba(19, 127, 236, 0.3)",
+                  }}>
+                    <Ionicons name="rocket-outline" size={40} color="rgba(19, 127, 236, 0.6)" />
+                    <ThemedText style={{ marginTop: 8, fontSize: 14, color: "rgba(255,255,255,0.6)" }}>
+                      Hedefe doğru ilerliyorsun!
+                    </ThemedText>
                   </View>
                 </>
               )}
@@ -525,7 +647,15 @@ export function HomeScreen() {
             </Pressable>
           );
         }}
-        ListFooterComponent={null}
+        ListFooterComponent={
+          <View>
+            {/* Alt Banner Reklam */}
+            <View style={{ marginTop: 20 }}>
+              <BannerAd />
+            </View>
+            <View style={{ height: 90 }} />
+          </View>
+        }
       />
 
       {/* Category Filter Modal */}
@@ -799,6 +929,39 @@ export function HomeScreen() {
           />
         </View>
       </Modal>
+
+      {/* Reward Modal */}
+      <RewardModal
+        visible={showRewardModal}
+        onClose={() => setShowRewardModal(false)}
+        onSelectReward={handleSelectReward}
+        hasIncompleteGoalToday={hasIncompleteGoalToday()}
+      />
+
+      {/* Ödüllü Reklam Butonu */}
+      <TouchableOpacity
+        onPress={handleGiftPress}
+        disabled={isLoadingAd}
+        style={{
+          position: "absolute",
+          bottom: 100,
+          right: 16,
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          backgroundColor: "#F1C40F",
+          alignItems: "center",
+          justifyContent: "center",
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.3,
+          shadowRadius: 8,
+          elevation: 8,
+          opacity: isLoadingAd ? 0.6 : 1,
+        }}
+      >
+        <Ionicons name="gift" size={28} color="#1a1a2e" />
+      </TouchableOpacity>
     </View>
   );
 }

@@ -25,7 +25,7 @@ export const styles = StyleSheet.create({
 
   statCard: {
     flex: 1,
-    height: 140,
+    minHeight: 140,
     borderRadius: 18,
     borderWidth: 1,
     padding: 16,

@@ -5,7 +5,7 @@ export const styles = StyleSheet.create({
   screen: { flex: 1 },
 
   topBar: {
-    height: 56,
+    minHeight: 56,
     paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
@@ -22,7 +22,7 @@ export const styles = StyleSheet.create({
 
   input: {
     marginTop: 10,
-    height: 56,
+    minHeight: 56,
     borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 16,
@@ -46,12 +46,13 @@ export const styles = StyleSheet.create({
 
   segChip: {
     flex: 1,
-    height: 54,
+    minHeight: 54,
     borderRadius: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
+    paddingVertical: 8,
   },
 
   card: {
@@ -62,8 +63,9 @@ export const styles = StyleSheet.create({
   },
 
   row: {
-    height: 64,
+    minHeight: 64,
     paddingHorizontal: 16,
+    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
@@ -84,12 +86,13 @@ export const styles = StyleSheet.create({
 
   cta: {
     marginTop: 24,
-    height: 64,
+    minHeight: 64,
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 12,
+    paddingVertical: 16,
   },
 
   modalBackdrop: {

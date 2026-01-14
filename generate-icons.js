@@ -14,7 +14,8 @@ const ICONS = [
   { name: 'icon.png', size: 1024 },           // Ana ikon (1024x1024)
   { name: 'adaptive-icon.png', size: 1024 },  // Android adaptive icon (1024x1024)
   { name: 'favicon.png', size: 48 },          // Web favicon (48x48)
-  { name: 'splash-icon.png', size: 288 },     // Splash ekranı ikonu (288x288)
+  { name: 'splash-icon.png', size: 512 },     // Splash ekranı ikonu (512x512)
+  { name: 'motivation.png', size: 400 },      // Motivasyon görseli (400x400)
 ];
 
 async function generateIcons() {

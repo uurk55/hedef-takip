@@ -14,6 +14,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useTheme } from "../theme/ThemeProvider";
 import { ThemedText } from "../ui/ThemedText";
 import { useGoals, GoalCategory, GOAL_CATEGORIES } from "../store/goalsStore";
+import { BannerAd } from "../ui/BannerAd";
 
 const { width } = Dimensions.get("window");
 const DAY_SIZE = (width - 48) / 7;
@@ -394,7 +395,12 @@ export function CalendarScreen() {
           )}
         </View>
 
-        <View style={{ height: 100 }} />
+        {/* Alt Banner Reklam */}
+        <View style={{ marginHorizontal: 20, marginTop: 20 }}>
+          <BannerAd />
+        </View>
+
+        <View style={{ height: 90 }} />
       </ScrollView>
     </View>
   );

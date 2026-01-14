@@ -20,6 +20,7 @@ import * as Sharing from "expo-sharing";
 import { useTheme } from "../theme/ThemeProvider";
 import { ThemedText } from "../ui/ThemedText";
 import { useGoals, GoalCategory, GOAL_CATEGORIES } from "../store/goalsStore";
+import { BannerAd } from "../ui/BannerAd";
 
 const { width } = Dimensions.get("window");
 
@@ -518,13 +519,20 @@ export function ReportsScreen() {
           </ThemedText>
         </TouchableOpacity>
 
-        <ThemedText color="secondary" style={{ textAlign: "center", fontSize: 12, marginTop: 12, marginBottom: 40 }}>
+        <ThemedText color="secondary" style={{ textAlign: "center", fontSize: 12, marginTop: 12 }}>
           Tüm veriler günceldir
         </ThemedText>
+
+        {/* Banner Reklam */}
+        <View style={{ marginTop: 20 }}>
+          <BannerAd />
+        </View>
+
+        <View style={{ height: 90 }} />
       </ScrollView>
 
       {/* Paylaşım Modal */}
-      <Modal visible={showShareModal} transparent animationType="fade">
+      <Modal visible={showShareModal} transparent animationType="fade" onRequestClose={() => setShowShareModal(false)}>
         <View style={s.shareModalBackdrop}>
           <Pressable style={s.shareModalOverlay} onPress={() => setShowShareModal(false)} />
           
