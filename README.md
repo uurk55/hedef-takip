@@ -65,7 +65,7 @@ Hedeflerinizi belirleyin, takip edin ve başarıya ulaşın! React Native ve Exp
 
 1. **Projeyi klonlayın:**
 ```bash
-git clone https://github.com/[kullanici-adi]/hedef-takip.git
+git clone https://github.com/uurk55/hedef-takip.git
 cd hedef-takip
 ```
 
