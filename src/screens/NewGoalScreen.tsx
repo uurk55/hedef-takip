@@ -129,6 +129,8 @@ export function NewGoalScreen() {
   const [category, setCategory] = useState<GoalCategory>("Sağlık");
   const [reminder, setReminder] = useState(false);
   const [dueDate, setDueDate] = useState<string | null>(null);
+  const [reminderHour, setReminderHour] = useState(20);
+  const [reminderMinute, setReminderMinute] = useState(0);
   
   // Adım yönetimi
   const [useAutoSteps, setUseAutoSteps] = useState(true);
@@ -142,6 +144,8 @@ export function NewGoalScreen() {
   const [customDate, setCustomDate] = useState("");
   const [showTemplateModal, setShowTemplateModal] = useState(showTemplatesInitially || false);
   const [selectedTemplateCategory, setSelectedTemplateCategory] = useState<GoalCategory | "Tümü">("Tümü");
+  const [showReminderTimeModal, setShowReminderTimeModal] = useState(false);
+  const [reminderTimeInput, setReminderTimeInput] = useState("20:00");
 
   // Şablondan yükle
   useEffect(() => {
@@ -182,6 +186,12 @@ export function NewGoalScreen() {
     const month = (date.getMonth() + 1).toString().padStart(2, "0");
     const year = date.getFullYear();
     return `${day}.${month}.${year}`;
+  };
+
+  const formatTime = (hour: number, minute: number) => {
+    const h = hour.toString().padStart(2, "0");
+    const m = minute.toString().padStart(2, "0");
+    return `${h}:${m}`;
   };
 
   const handleDateSelect = (days: number | null) => {
@@ -534,6 +544,43 @@ export function NewGoalScreen() {
               thumbColor={"white"}
             />
           </View>
+
+          {reminder && (
+            <Pressable
+              style={[styles.row, { marginTop: 8 }]}
+              onPress={() => {
+                setReminderTimeInput(formatTime(reminderHour, reminderMinute));
+                setShowReminderTimeModal(true);
+              }}
+            >
+              <View
+                style={[
+                  styles.rowIcon,
+                  { backgroundColor: "rgba(255,255,255,0.06)" },
+                ]}
+              >
+                <Ionicons
+                  name="time"
+                  size={18}
+                  color={tokens.colors.primary}
+                />
+              </View>
+
+              <ThemedText variant="subtitle" style={{ flex: 1 }}>
+                Bildirim Saati
+              </ThemedText>
+
+              <ThemedText variant="body" color="secondary" style={{ marginRight: 8 }}>
+                {formatTime(reminderHour, reminderMinute)}
+              </ThemedText>
+
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color="rgba(255,255,255,0.35)"
+              />
+            </Pressable>
+          )}
         </View>
 
         {/* Bottom CTA - Görsel iyileştirme */}
@@ -581,14 +628,14 @@ export function NewGoalScreen() {
               streak: 0,
             });
 
-            // Hatırlatıcı planla
             if (reminder) {
-              await scheduleGoalReminder(goalId, title.trim(), dueDate, true);
+              await scheduleGoalReminder(goalId, title.trim(), dueDate, true, reminderHour, reminderMinute);
+              const timeLabel = formatTime(reminderHour, reminderMinute);
               Alert.alert(
                 "Hatırlatıcı Ayarlandı! 🔔",
-                dueDate 
-                  ? "Bitiş tarihinden 3 gün önce hatırlatmalar başlayacak."
-                  : "Her gün akşam 20:00'de hatırlatma alacaksın.",
+                dueDate
+                  ? `Bitiş tarihinden 3 gün önce her gün saat ${timeLabel}'de hatırlatmalar başlayacak.`
+                  : `Her gün saat ${timeLabel}'de hatırlatma alacaksın.`,
                 [{ text: "Tamam" }]
               );
             }
@@ -812,124 +859,266 @@ export function NewGoalScreen() {
       </Modal>
 
       {/* Özel Tarih Seçici Modal */}
-      <Modal visible={showCustomDatePicker} transparent animationType="slide" onRequestClose={() => setShowCustomDatePicker(false)}>
-        <View style={{ 
-          flex: 1, 
-          backgroundColor: "rgba(0,0,0,0.7)", 
-          justifyContent: "flex-end",
-        }}>
-          <Pressable 
-            style={{ flex: 1 }} 
-            onPress={() => {
-              setShowCustomDatePicker(false);
-              setCustomDate("");
+      <Modal
+        visible={showCustomDatePicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCustomDatePicker(false)}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 0}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.7)",
+              justifyContent: "flex-end",
             }}
-          />
-          <View style={{ 
-            borderTopLeftRadius: 24, 
-            borderTopRightRadius: 24, 
-            padding: 24, 
-            backgroundColor: tokens.colors.surface.dark,
-            paddingBottom: 40,
-          }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <ThemedText variant="subtitle" style={{ fontSize: 20, fontWeight: "700" }}>
-                Özel Tarih
-              </ThemedText>
-              <TouchableOpacity onPress={() => {
+          >
+            <Pressable
+              style={{ flex: 1 }}
+              onPress={() => {
                 setShowCustomDatePicker(false);
                 setCustomDate("");
-              }}>
-                <Ionicons name="close" size={24} color={tokens.colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ 
-              backgroundColor: tokens.colors.primary + "15",
-              padding: 16,
-              borderRadius: 16,
-              marginBottom: 16,
-              flexDirection: "row",
-              alignItems: "center",
-            }}>
-              <Ionicons name="information-circle" size={20} color={tokens.colors.primary} />
-              <ThemedText color="secondary" style={{ marginLeft: 10, flex: 1, fontSize: 13 }}>
-                Tarih formatı: GG.AA.YYYY{"\n"}Örnek: 31.12.2026
-              </ThemedText>
-            </View>
-
-            <TextInput
-              value={customDate}
-              onChangeText={setCustomDate}
-              placeholder="31.12.2026"
-              placeholderTextColor="rgba(255,255,255,0.35)"
-              style={{
-                backgroundColor: tokens.colors.background.dark,
-                borderColor: customDate ? tokens.colors.primary : "rgba(255,255,255,0.15)",
-                borderWidth: 2,
-                color: tokens.colors.text.primary,
-                fontFamily: "Inter",
-                height: 56,
-                borderRadius: 16,
-                paddingHorizontal: 16,
-                fontSize: 18,
-                fontWeight: "600",
-                textAlign: "center",
-                marginBottom: 16,
               }}
-              keyboardType="numeric"
-              autoFocus
-              maxLength={10}
             />
+            <View
+              style={{
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                padding: 24,
+                backgroundColor: tokens.colors.surface.dark,
+                paddingBottom: 40,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 20,
+                }}
+              >
+                <ThemedText variant="subtitle" style={{ fontSize: 20, fontWeight: "700" }}>
+                  Özel Tarih
+                </ThemedText>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowCustomDatePicker(false);
+                    setCustomDate("");
+                  }}
+                >
+                  <Ionicons name="close" size={24} color={tokens.colors.text.secondary} />
+                </TouchableOpacity>
+              </View>
 
-            {customDate && (
-              <View style={{ 
-                backgroundColor: "rgba(255,255,255,0.05)",
-                padding: 12,
-                borderRadius: 12,
-                marginBottom: 16,
-              }}>
-                <ThemedText color="secondary" style={{ fontSize: 13 }}>
-                  Önizleme: {formatDate(customDate)}
+              <View
+                style={{
+                  backgroundColor: tokens.colors.primary + "15",
+                  padding: 16,
+                  borderRadius: 16,
+                  marginBottom: 16,
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <Ionicons name="information-circle" size={20} color={tokens.colors.primary} />
+                <ThemedText color="secondary" style={{ marginLeft: 10, flex: 1, fontSize: 13 }}>
+                  Tarih formatı: GG.AA.YYYY{"\n"}Örnek: 31.12.2026
                 </ThemedText>
               </View>
-            )}
 
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <TouchableOpacity 
+              <TextInput
+                value={customDate}
+                onChangeText={setCustomDate}
+                placeholder="31.12.2026"
+                placeholderTextColor="rgba(255,255,255,0.35)"
+                style={{
+                  backgroundColor: tokens.colors.background.dark,
+                  borderColor: customDate ? tokens.colors.primary : "rgba(255,255,255,0.15)",
+                  borderWidth: 2,
+                  color: tokens.colors.text.primary,
+                  fontFamily: "Inter",
+                  height: 56,
+                  borderRadius: 16,
+                  paddingHorizontal: 16,
+                  fontSize: 18,
+                  fontWeight: "600",
+                  textAlign: "center",
+                  marginBottom: 16,
+                }}
+                keyboardType="numeric"
+                autoFocus
+                maxLength={10}
+              />
+
+              {customDate && (
+                <View
+                  style={{
+                    backgroundColor: "rgba(255,255,255,0.05)",
+                    padding: 12,
+                    borderRadius: 12,
+                    marginBottom: 16,
+                  }}
+                >
+                  <ThemedText color="secondary" style={{ fontSize: 13 }}>
+                    Önizleme: {formatDate(customDate)}
+                  </ThemedText>
+                </View>
+              )}
+
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowCustomDatePicker(false);
+                    setCustomDate("");
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 16,
+                    borderRadius: 16,
+                    backgroundColor: "rgba(255,255,255,0.08)",
+                    alignItems: "center",
+                  }}
+                >
+                  <ThemedText color="secondary" style={{ fontWeight: "600" }}>
+                    İptal
+                  </ThemedText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleCustomDateSubmit}
+                  disabled={!customDate}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 16,
+                    borderRadius: 16,
+                    backgroundColor: customDate ? tokens.colors.primary : "rgba(255,255,255,0.12)",
+                    alignItems: "center",
+                  }}
+                >
+                  <ThemedText
+                    style={{
+                      color: customDate ? "white" : "rgba(255,255,255,0.35)",
+                      fontWeight: "600",
+                    }}
+                  >
+                    Tamam
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={showReminderTimeModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowReminderTimeModal(false)}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 0}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.7)",
+              justifyContent: "flex-end",
+            }}
+          >
+            <Pressable
+              style={{ flex: 1 }}
+              onPress={() => setShowReminderTimeModal(false)}
+            />
+            <View
+              style={{
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                padding: 24,
+                backgroundColor: tokens.colors.surface.dark,
+                paddingBottom: 40,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 20,
+                }}
+              >
+                <ThemedText variant="subtitle" style={{ fontSize: 20, fontWeight: "700" }}>
+                  Bildirim Saatini Seç
+                </ThemedText>
+                <TouchableOpacity onPress={() => setShowReminderTimeModal(false)}>
+                  <Ionicons name="close" size={24} color={tokens.colors.text.secondary} />
+                </TouchableOpacity>
+              </View>
+
+              <ThemedText color="secondary" style={{ fontSize: 13, marginBottom: 8 }}>
+                Saat formatı: SS:DD  (örn: 21:30)
+              </ThemedText>
+
+              <TextInput
+                value={reminderTimeInput}
+                onChangeText={setReminderTimeInput}
+                placeholder="21:30"
+                placeholderTextColor="rgba(255,255,255,0.35)"
+                keyboardType="numeric"
+                maxLength={5}
+                style={{
+                  backgroundColor: tokens.colors.background.dark,
+                  borderColor: "rgba(255,255,255,0.15)",
+                  borderWidth: 2,
+                  color: tokens.colors.text.primary,
+                  fontFamily: "Inter",
+                  height: 56,
+                  borderRadius: 16,
+                  paddingHorizontal: 16,
+                  fontSize: 18,
+                  fontWeight: "600",
+                  textAlign: "center",
+                  marginBottom: 16,
+                }}
+              />
+
+              <TouchableOpacity
                 onPress={() => {
-                  setShowCustomDatePicker(false);
-                  setCustomDate("");
+                  const match = reminderTimeInput.match(/^(\d{1,2}):(\d{2})$/);
+                  if (!match) {
+                    Alert.alert("Geçersiz saat", "Lütfen SS:DD formatında bir saat gir.");
+                    return;
+                  }
+                  const h = parseInt(match[1], 10);
+                  const m = parseInt(match[2], 10);
+                  if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+                    Alert.alert("Geçersiz saat", "Saat 00-23, dakika 00-59 arasında olmalı.");
+                    return;
+                  }
+                  setReminderHour(h);
+                  setReminderMinute(m);
+                  setShowReminderTimeModal(false);
                 }}
-                style={{ 
-                  flex: 1,
-                  paddingVertical: 16, 
+                style={{
+                  paddingVertical: 14,
                   borderRadius: 16,
-                  backgroundColor: "rgba(255,255,255,0.08)",
+                  backgroundColor: tokens.colors.primary,
                   alignItems: "center",
                 }}
               >
-                <ThemedText color="secondary" style={{ fontWeight: "600" }}>İptal</ThemedText>
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                onPress={handleCustomDateSubmit}
-                disabled={!customDate}
-                style={{ 
-                  flex: 1,
-                  paddingVertical: 16, 
-                  borderRadius: 16,
-                  backgroundColor: customDate ? tokens.colors.primary : "rgba(255,255,255,0.12)",
-                  alignItems: "center",
-                }}
-              >
-                <ThemedText style={{ color: customDate ? "white" : "rgba(255,255,255,0.35)", fontWeight: "600" }}>
-                  Tamam
+                <ThemedText style={{ color: "white", fontWeight: "600" }}>
+                  Onayla
                 </ThemedText>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Adım Ekleme Modal */}

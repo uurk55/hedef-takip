@@ -15,19 +15,23 @@ interface Settings {
   motivationQuotes: boolean;
   notificationToken: string | null;
   userName: string;
-  extraMotivations: string[]; // Reklam ödülü ile kazanılan ekstra motivasyon sözleri
-  bonusMotivationsDate: string; // Bonus motivasyonların geçerli olduğu tarih
-  bonusMotivations: string[]; // Geçici bonus motivasyonlar (gün sonuna kadar)
+  extraMotivations: string[];
+  bonusMotivationsDate: string;
+  bonusMotivations: string[];
+  hasSeenOnboarding: boolean;
+  dailyReminderHour: number;
+  dailyReminderMinute: number;
 }
 
 interface SettingsContextType {
   isLoading: boolean;
   settings: Settings;
-  updateSettings: (key: keyof Settings, value: boolean | string | null) => Promise<void>;
+  updateSettings: (key: keyof Settings, value: boolean | string | number | null) => Promise<void>;
   resetAllData: () => Promise<void>;
   updateUserName: (name: string) => Promise<void>;
   addExtraMotivations: () => Promise<string[]>; // Reklam ödülü - 3 söz döndürür
   getBonusMotivations: () => string[]; // Bugünkü bonus motivasyonları al
+  updateDailyReminderTime: (hour: number, minute: number) => Promise<void>;
 }
 
 const SETTINGS_KEY = "@hedef_takip_settings";
@@ -40,6 +44,9 @@ const defaultSettings: Settings = {
   extraMotivations: [],
   bonusMotivationsDate: "",
   bonusMotivations: [],
+  hasSeenOnboarding: false,
+  dailyReminderHour: 20,
+  dailyReminderMinute: 0,
 };
 
 // Ekstra motivasyon sözleri havuzu
@@ -87,7 +94,24 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateSettings = async (key: keyof Settings, value: boolean | string | null) => {
+  const updateDailyReminderTime = async (hour: number, minute: number) => {
+    try {
+      const newSettings = {
+        ...settings,
+        dailyReminderHour: hour,
+        dailyReminderMinute: minute,
+      };
+      setSettings(newSettings);
+      await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings));
+      if (newSettings.dailyReminders) {
+        await scheduleDailyReminder("Hedefin", 0, hour, minute);
+      }
+    } catch (error) {
+      console.log("Hatırlatma saati güncelleme hatası:", error);
+    }
+  };
+
+  const updateSettings = async (key: keyof Settings, value: boolean | string | number | null) => {
     try {
       const newSettings = { ...settings, [key]: value };
       setSettings(newSettings);
@@ -100,7 +124,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             newSettings.notificationToken = token;
             await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings));
             setSettings(newSettings);
-            await scheduleDailyReminder("Hedefin", 0);
+            await scheduleDailyReminder(
+              "Hedefin",
+              0,
+              newSettings.dailyReminderHour,
+              newSettings.dailyReminderMinute
+            );
             await sendTestNotification();
             Alert.alert("Başarılı", "Günlük hatırlatıcılar aktif edildi.");
           } else {
@@ -197,6 +226,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         updateUserName,
         addExtraMotivations,
         getBonusMotivations,
+        updateDailyReminderTime,
       }}
     >
       {children}

@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { updateWidgetData, formatWidgetData } from "../utils/widgetData";
+import { sendLevelUpNotification } from "../utils/notifications";
 
 /* ================= TYPES ================= */
 
@@ -173,25 +174,6 @@ async function loadFocusGoalId(): Promise<string | null> {
   return raw ?? null;
 }
 
-/* ================= SEED ================= */
-
-const SEED: Goal[] = [
-  {
-    id: "g1",
-    title: "Kitap Okuma",
-    category: "Kişisel",
-    progressPct: 40,
-    status: "active",
-    steps: [
-      { id: "s1", title: "Kitap seç", done: true },
-      { id: "s2", title: "Günde 20 sayfa", done: false },
-    ],
-    createdAt: new Date().toISOString().split('T')[0],
-    lastUpdatedAt: new Date().toISOString().split('T')[0],
-    streak: 0,
-  },
-];
-
 /* ================= PROVIDER ================= */
 
 const defaultUserProgress: UserProgress = {
@@ -202,7 +184,7 @@ const defaultUserProgress: UserProgress = {
 };
 
 export function GoalsProvider({ children }: { children: React.ReactNode }) {
-  const [goals, setGoals] = useState<Goal[]>(SEED);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
   const [focusGoalId, _setFocusGoalId] = useState<string | null>(null);
@@ -232,16 +214,29 @@ export function GoalsProvider({ children }: { children: React.ReactNode }) {
           const today = new Date().toISOString().split("T")[0];
           if (parsed.lastLoginDate !== today) {
             // Yeni gün, günlük giriş XP'si ver
+            const previousLevel = parsed.level;
+            const newTotalXP = parsed.totalXP + 20;
+            const newLevel = calculateLevel(newTotalXP);
             const newProgress = {
               ...parsed,
-              totalXP: parsed.totalXP + 20,
-              level: calculateLevel(parsed.totalXP + 20),
+              totalXP: newTotalXP,
+              level: newLevel,
               lastLoginDate: today,
               dailyLoginClaimed: true,
             };
             setUserProgress(newProgress);
             await AsyncStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(newProgress));
             setLastXPEvent({ type: "daily_login", amount: 20, timestamp: Date.now() });
+            if (newLevel > previousLevel) {
+              let title = LEVEL_TITLES[0].title;
+              for (let i = LEVEL_TITLES.length - 1; i >= 0; i--) {
+                if (newLevel >= LEVEL_TITLES[i].minLevel) {
+                  title = LEVEL_TITLES[i].title;
+                  break;
+                }
+              }
+              sendLevelUpNotification(newLevel, title);
+            }
           }
         } else {
           // İlk kez açılıyor, günlük giriş XP'si ver
@@ -356,18 +351,35 @@ export function GoalsProvider({ children }: { children: React.ReactNode }) {
   );
 
   // XP ekleme fonksiyonu
-  const addXP = useCallback((amount: number, type: XPEvent["type"]) => {
-    setUserProgress((prev) => {
-      const newTotalXP = prev.totalXP + amount;
-      const newLevel = calculateLevel(newTotalXP);
-      return {
-        ...prev,
-        totalXP: newTotalXP,
-        level: newLevel,
-      };
-    });
-    setLastXPEvent({ type, amount, timestamp: Date.now() });
-  }, []);
+  const addXP = useCallback(
+    (amount: number, type: XPEvent["type"]) => {
+      let previousLevel = userProgress.level;
+      let newLevelValue = userProgress.level;
+      setUserProgress((prev) => {
+        const newTotalXP = prev.totalXP + amount;
+        const newLevel = calculateLevel(newTotalXP);
+        previousLevel = prev.level;
+        newLevelValue = newLevel;
+        return {
+          ...prev,
+          totalXP: newTotalXP,
+          level: newLevel,
+        };
+      });
+      setLastXPEvent({ type, amount, timestamp: Date.now() });
+      if (newLevelValue > previousLevel) {
+        let title = LEVEL_TITLES[0].title;
+        for (let i = LEVEL_TITLES.length - 1; i >= 0; i--) {
+          if (newLevelValue >= LEVEL_TITLES[i].minLevel) {
+            title = LEVEL_TITLES[i].title;
+            break;
+          }
+        }
+        sendLevelUpNotification(newLevelValue, title);
+      }
+    },
+    [userProgress.level]
+  );
 
   const clearLastXPEvent = useCallback(() => {
     setLastXPEvent(null);

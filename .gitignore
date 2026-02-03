@@ -43,3 +43,6 @@ KEYSTORE_INFO.txt
 # generated native folders
 /ios
 /android
+
+# local signing config (şifre içeriyor, repoya girmesin)
+android/gradle.properties

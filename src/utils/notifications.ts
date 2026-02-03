@@ -33,11 +33,15 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 }
 
 // Günlük hatırlatıcı bildirimi planla
-export async function scheduleDailyReminder(goalTitle: string, streak: number) {
+export async function scheduleDailyReminder(
+  goalTitle: string,
+  streak: number,
+  hour = 20,
+  minute = 0
+) {
   // Mevcut hatırlatıcıları iptal et
   await Notifications.cancelAllScheduledNotificationsAsync();
 
-  // Akşam 20:00'de hatırlatıcı
   await Notifications.scheduleNotificationAsync({
     content: {
       title: "Hedefini Güncelle! 🎯",
@@ -46,8 +50,8 @@ export async function scheduleDailyReminder(goalTitle: string, streak: number) {
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour: 20,
-      minute: 0,
+      hour,
+      minute,
     },
   });
 }
@@ -57,7 +61,9 @@ export async function scheduleGoalReminder(
   goalId: string,
   goalTitle: string,
   dueDate: string | null,
-  enabled: boolean
+  enabled: boolean,
+  hour: number,
+  minute: number
 ): Promise<void> {
   // Bu hedefin mevcut bildirimlerini iptal et
   const scheduledNotifications = await Notifications.getAllScheduledNotificationsAsync();
@@ -76,7 +82,7 @@ export async function scheduleGoalReminder(
   if (dueDate) {
     // Bitiş tarihi VAR - Son 3 gün bildirim gönder
     const endDate = new Date(dueDate);
-    endDate.setHours(20, 0, 0, 0);
+    endDate.setHours(hour, minute, 0, 0);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -92,7 +98,7 @@ export async function scheduleGoalReminder(
     for (let i = 3; i >= 1; i--) {
       const notificationDate = new Date(endDate);
       notificationDate.setDate(notificationDate.getDate() - i);
-      notificationDate.setHours(20, 0, 0, 0);
+      notificationDate.setHours(hour, minute, 0, 0);
 
       // Sadece gelecekteki tarihleri planla
       if (notificationDate > new Date()) {
@@ -110,7 +116,7 @@ export async function scheduleGoalReminder(
       }
     }
   } else {
-    // Bitiş tarihi YOK - Her gün akşam 20:00'de hatırlat
+    // Bitiş tarihi YOK - Her gün seçilen saatte hatırlat
     await Notifications.scheduleNotificationAsync({
       content: {
         title: "Günlük Hatırlatma 📋",
@@ -119,8 +125,8 @@ export async function scheduleGoalReminder(
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour: 20,
-        minute: 0,
+        hour,
+        minute,
       },
     });
   }
@@ -185,6 +191,17 @@ export async function sendTestNotification() {
       data: { type: "test" },
     },
     trigger: null, // Hemen gönder
+  });
+}
+
+export async function sendLevelUpNotification(level: number, title: string) {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: `Seviye ${level} 🎉`,
+      body: `Tebrikler, artık "${title}" unvanına sahipsin. Böyle devam et!`,
+      data: { type: "level_up", level, title },
+    },
+    trigger: null,
   });
 }
 

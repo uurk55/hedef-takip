@@ -4,7 +4,7 @@
     "slug": "hedef-takip",
     "owner": "uurk55",
     "scheme": "hedef-takip",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -19,6 +19,7 @@
       "bundleIdentifier": "com.hedeftakip.app"
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0f172a"

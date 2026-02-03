@@ -141,8 +141,8 @@ function ProgressBar({ value }: { value: number }) {
 
 export function HomeScreen() {
   const { tokens } = useTheme();
-  const { goals, stats, focusGoal, focusGoalId, deleteGoal, addXP, rescueStreak, hasIncompleteGoalToday } = useGoals();
-  const { settings, addExtraMotivations, getBonusMotivations } = useSettings();
+  const { goals, stats, focusGoal, focusGoalId, setFocusGoalId, deleteGoal, addXP, rescueStreak, hasIncompleteGoalToday } = useGoals();
+  const { settings, addExtraMotivations, getBonusMotivations, updateSettings } = useSettings();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const dailyQuote = getDailyQuote(settings.userName);
   const { height: screenHeight } = useWindowDimensions();
@@ -158,6 +158,7 @@ export function HomeScreen() {
   const [categoryDropdownUp, setCategoryDropdownUp] = useState(false);
   const [sortDropdownUp, setSortDropdownUp] = useState(false);
   const [bulkSelectMode, setBulkSelectMode] = useState(false);
+  const [selectFocusMode, setSelectFocusMode] = useState(false);
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [showModalMenu, setShowModalMenu] = useState(false);
@@ -165,6 +166,8 @@ export function HomeScreen() {
   const [isLoadingAd, setIsLoadingAd] = useState(false);
   const [pendingReward, setPendingReward] = useState<RewardType | null>(null);
   const [bonusMotivations, setBonusMotivations] = useState<string[]>([]);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState(0);
   const categoryButtonRef = useRef<View>(null);
   const sortButtonRef = useRef<View>(null);
 
@@ -173,6 +176,13 @@ export function HomeScreen() {
     const bonus = getBonusMotivations();
     setBonusMotivations(bonus);
   }, [settings.bonusMotivations]);
+
+  React.useEffect(() => {
+    if (!settings.hasSeenOnboarding) {
+      setShowOnboarding(true);
+      setOnboardingStep(0);
+    }
+  }, [settings.hasSeenOnboarding]);
 
   // Hediye butonuna basınca modal aç
   const handleGiftPress = () => {
@@ -428,8 +438,14 @@ export function HomeScreen() {
             </ThemedText>
 
             <Pressable
-              onPress={() => focus ? navigation.navigate("GoalDetail", { id: focus.id }) : setShowCategoryFilter(true)}
-              disabled={!focus && !setShowCategoryFilter}
+              onPress={() => {
+                if (focus) {
+                  navigation.navigate("GoalDetail", { id: focus.id });
+                } else {
+                  setSelectFocusMode(true);
+                  setShowAllGoals(true);
+                }
+              }}
               style={[styles.focusCard, { backgroundColor: tokens.colors.surface.dark, borderColor: tokens.colors.border.subtleDark }]}
             >
               <View style={styles.cardTopRow}>
@@ -493,9 +509,15 @@ export function HomeScreen() {
                 <View style={{ marginTop: 16, paddingVertical: 24, alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name="star-outline" size={40} color="rgba(255,255,255,0.3)" style={{ marginBottom: 12 }} />
                   <ThemedText variant="body" color="secondary" style={{ textAlign: "center", marginBottom: 16 }}>
-                    Bir hedefi yıldızlayarak odak hedef seç
+                    Bir hedefi yıldızlayarak veya listeden seçerek odak hedef belirle
                   </ThemedText>
-                  <PrimaryButton title="Hedef Seç" onPress={() => setShowAllGoals(true)} />
+                  <PrimaryButton
+                    title="Hedef Seç"
+                    onPress={() => {
+                      setSelectFocusMode(true);
+                      setShowAllGoals(true);
+                    }}
+                  />
                 </View>
               )}
             </Pressable>
@@ -506,7 +528,12 @@ export function HomeScreen() {
                 <ThemedText variant="subtitle" style={styles.otherTitle}>
                   Diğer Hedefler
                 </ThemedText>
-                <Pressable onPress={() => setShowAllGoals(true)}>
+                <Pressable
+                  onPress={() => {
+                    setSelectFocusMode(false);
+                    setShowAllGoals(true);
+                  }}
+                >
                   <ThemedText variant="body" style={{ color: tokens.colors.primary, fontSize: 16 }}>
                     Tümünü Gör
                   </ThemedText>
@@ -734,11 +761,14 @@ export function HomeScreen() {
       <Modal visible={showAllGoals} animationType="slide" transparent={false} onRequestClose={() => setShowAllGoals(false)}>
         <View style={[styles.screen, { backgroundColor: tokens.colors.background.dark }]}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" }}>
-            <Pressable onPress={() => {
-              setShowAllGoals(false);
-              setBulkSelectMode(false);
-              setSelectedGoals([]);
-            }}>
+            <Pressable
+              onPress={() => {
+                setShowAllGoals(false);
+                setBulkSelectMode(false);
+                setSelectedGoals([]);
+                setSelectFocusMode(false);
+              }}
+            >
               <Ionicons name="chevron-back" size={28} color={tokens.colors.primary} />
             </Pressable>
             <ThemedText variant="subtitle" style={{ fontSize: 18 }}>
@@ -863,6 +893,11 @@ export function HomeScreen() {
                           ? prev.filter(id => id !== g.id)
                           : [...prev, g.id]
                       );
+                    } else if (selectFocusMode) {
+                      setFocusGoalId(g.id);
+                      setShowAllGoals(false);
+                      setSelectFocusMode(false);
+                      Alert.alert("Odağınızı seçtiniz!", `"${g.title}" hedefi artık odak hedefiniz.`);
                     } else {
                       navigation.navigate("GoalDetail", { id: g.id });
                       setShowAllGoals(false);
@@ -929,6 +964,81 @@ export function HomeScreen() {
           />
         </View>
       </Modal>
+
+      {showOnboarding && (
+        <Modal visible={showOnboarding} transparent animationType="fade" onRequestClose={() => {
+          setShowOnboarding(false);
+          updateSettings("hasSeenOnboarding", true);
+        }}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" }}>
+            <View style={{ position: "absolute", top: 40, right: 20 }}>
+              <Pressable
+                onPress={() => {
+                  setShowOnboarding(false);
+                  updateSettings("hasSeenOnboarding", true);
+                }}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(15,23,42,0.9)" }}
+              >
+                <ThemedText style={{ fontSize: 12, color: "rgba(255,255,255,0.9)" }}>
+                  Atla
+                </ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={{ margin: 16, borderRadius: 20, padding: 20, backgroundColor: tokens.colors.surface.dark }}>
+              <ThemedText variant="subtitle" style={{ fontSize: 18, marginBottom: 8 }}>
+                {onboardingStep === 0 ? "Odak Hedef" : onboardingStep === 1 ? "Yeni Hedef Oluştur" : "Tüm Hedefler"}
+              </ThemedText>
+              <ThemedText color="secondary" style={{ fontSize: 14, lineHeight: 20, marginBottom: 16 }}>
+                {onboardingStep === 0
+                  ? "Gün içinde odaklanacağın hedef burada gösterilir. Buradan odak hedef seçebilir ve ilerlemeni takip edebilirsin."
+                  : onboardingStep === 1
+                  ? "\"Yeni Hedef Oluştur\" ile yeni hedefler ekleyebilir, kategori ve adımlarını belirleyebilirsin."
+                  : "\"Tümünü Gör\" ile tüm hedeflerini listeleyebilir, filtreleyebilir ve odak hedefini kolayca seçebilirsin."}
+              </ThemedText>
+
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {[0, 1, 2].map((step) => (
+                    <View
+                      key={step}
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: onboardingStep === step ? tokens.colors.primary : "rgba(148,163,184,0.6)",
+                      }}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  if (onboardingStep >= 2) {
+                    setShowOnboarding(false);
+                    updateSettings("hasSeenOnboarding", true);
+                  } else {
+                    setOnboardingStep(prev => prev + 1);
+                  }
+                }}
+                style={{
+                  marginTop: 4,
+                  paddingVertical: 12,
+                  borderRadius: 14,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: tokens.colors.primary,
+                }}
+              >
+                <ThemedText style={{ color: "white", fontWeight: "600" }}>
+                  {onboardingStep >= 2 ? "Başla" : "Devam Et"}
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      )}
 
       {/* Reward Modal */}
       <RewardModal

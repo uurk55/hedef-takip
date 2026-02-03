@@ -9,6 +9,7 @@ import {
   Alert,
   Linking,
   TextInput,
+  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,10 +26,13 @@ const BUILD_NUMBER = "1";
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
-  const { settings, updateSettings, resetAllData, updateUserName } = useSettings();
+  const { settings, updateSettings, resetAllData, updateUserName, updateDailyReminderTime } = useSettings();
   const { clearAllGoals, userProgress, getLevelTitle, getLevelIcon, getXPForNextLevel, getCurrentLevelXP } = useGoals();
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState(settings.userName);
+  const [showReminderTimeModal, setShowReminderTimeModal] = useState(false);
+  const [tempReminderHour, setTempReminderHour] = useState(settings.dailyReminderHour);
+  const [tempReminderMinute, setTempReminderMinute] = useState(settings.dailyReminderMinute);
 
   const colors = {
     background: tokens.colors.background.dark,
@@ -37,6 +41,12 @@ export function SettingsScreen() {
     text: tokens.colors.text.primary,
     textSecondary: tokens.colors.text.secondary,
     primary: tokens.colors.primary,
+  };
+
+  const formatTime = (hour: number, minute: number) => {
+    const h = hour.toString().padStart(2, "0");
+    const m = minute.toString().padStart(2, "0");
+    return `${h}:${m}`;
   };
 
   // Seviye progress hesapla
@@ -277,6 +287,28 @@ export function SettingsScreen() {
           
           <View style={[s.divider, { backgroundColor: colors.border }]} />
           
+          <TouchableOpacity
+            style={s.settingRow}
+            onPress={() => {
+              setTempReminderHour(settings.dailyReminderHour);
+              setTempReminderMinute(settings.dailyReminderMinute);
+              setShowReminderTimeModal(true);
+            }}
+          >
+            <View style={[s.settingIcon, { backgroundColor: "#1a2430" }]}>
+              <Ionicons name="time" size={18} color="#60a5fa" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <ThemedText>Hatırlatma Saati</ThemedText>
+              <ThemedText color="secondary" style={{ fontSize: 12, marginTop: 2 }}>
+                Her gün {formatTime(settings.dailyReminderHour, settings.dailyReminderMinute)} bildirim al
+              </ThemedText>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+          </TouchableOpacity>
+          
+          <View style={[s.divider, { backgroundColor: colors.border }]} />
+          
           <View style={s.settingRow}>
             <View style={[s.settingIcon, { backgroundColor: "#2e1a2e" }]}>
               <Ionicons name="sparkles" size={18} color="#f472b6" />
@@ -347,6 +379,157 @@ export function SettingsScreen() {
 
         <View style={{ height: 90 }} />
       </ScrollView>
+
+      <Modal
+        visible={showReminderTimeModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowReminderTimeModal(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.7)",
+            justifyContent: "flex-end",
+          }}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={() => setShowReminderTimeModal(false)}
+          />
+          <View
+            style={{
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 24,
+              backgroundColor: colors.surface,
+              paddingBottom: 40,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 20,
+              }}
+            >
+              <ThemedText style={{ fontSize: 20, fontWeight: "700" }}>
+                Günlük Bildirim Saati
+              </ThemedText>
+              <TouchableOpacity onPress={() => setShowReminderTimeModal(false)}>
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 16,
+              }}
+            >
+              <View style={{ flex: 1, alignItems: "center" }}>
+                <ThemedText color="secondary" style={{ marginBottom: 8 }}>
+                  Saat
+                </ThemedText>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
+                  {Array.from({ length: 24 }).map((_, index) => (
+                    <TouchableOpacity
+                      key={index}
+                      onPress={() => setTempReminderHour(index)}
+                      style={{
+                        width: 40,
+                        paddingVertical: 6,
+                        margin: 4,
+                        borderRadius: 10,
+                        backgroundColor:
+                          tempReminderHour === index ? tokens.colors.primary : "rgba(255,255,255,0.08)",
+                        alignItems: "center",
+                      }}
+                    >
+                      <ThemedText
+                        style={{
+                          color: tempReminderHour === index ? "white" : colors.textSecondary,
+                          fontSize: 13,
+                        }}
+                      >
+                        {index.toString().padStart(2, "0")}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 16,
+              }}
+            >
+              <View style={{ flex: 1, alignItems: "center" }}>
+                <ThemedText color="secondary" style={{ marginBottom: 8 }}>
+                  Dakika
+                </ThemedText>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
+                  {Array.from({ length: 12 }).map((_, index) => {
+                    const value = index * 5;
+                    return (
+                      <TouchableOpacity
+                        key={value}
+                        onPress={() => setTempReminderMinute(value)}
+                        style={{
+                          width: 40,
+                          paddingVertical: 6,
+                          margin: 4,
+                          borderRadius: 10,
+                          backgroundColor:
+                            tempReminderMinute === value
+                              ? tokens.colors.primary
+                              : "rgba(255,255,255,0.08)",
+                          alignItems: "center",
+                        }}
+                      >
+                        <ThemedText
+                          style={{
+                            color: tempReminderMinute === value ? "white" : colors.textSecondary,
+                            fontSize: 13,
+                          }}
+                        >
+                          {value.toString().padStart(2, "0")}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={async () => {
+                await updateDailyReminderTime(tempReminderHour, tempReminderMinute);
+                setShowReminderTimeModal(false);
+              }}
+              style={{
+                marginTop: 8,
+                paddingVertical: 14,
+                borderRadius: 16,
+                backgroundColor: tokens.colors.primary,
+                alignItems: "center",
+              }}
+            >
+              <ThemedText style={{ color: "white", fontWeight: "600" }}>
+                Onayla
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
