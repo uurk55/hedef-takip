@@ -1,4 +1,5 @@
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, View, Platform } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ThemeProvider } from "./src/theme/ThemeProvider";
 import { useLoadFonts } from "./src/theme/loadFonts";
@@ -29,6 +30,7 @@ export default function App() {
       <SettingsProvider>
         <GoalsProvider>
           <View style={{ flex: 1 }}>
+            {Platform.OS === "ios" && <StatusBar style="light" />}
             <AppNavigator />
             <XPToast />
           </View>

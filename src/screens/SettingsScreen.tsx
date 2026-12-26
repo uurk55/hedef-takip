@@ -10,6 +10,7 @@ import {
   Linking,
   TextInput,
   Modal,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,12 +20,15 @@ import { ThemedText } from "../ui/ThemedText";
 import { useSettings } from "../store/settingsStore";
 import { useGoals } from "../store/goalsStore";
 import { BannerAd } from "../ui/BannerAd";
+import { useAdsPrivacyRequired, showAdsPrivacyOptions } from "../utils/iosAdsConsent";
+import { initializeAds, invalidateIosRewardedAd } from "../utils/admob";
 
 const APP_VERSION = "1.0.0";
 const BUILD_NUMBER = "1";
 
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const adsPrivacyRequired = useAdsPrivacyRequired();
   const { tokens } = useTheme();
   const { settings, updateSettings, resetAllData, updateUserName, updateDailyReminderTime } = useSettings();
   const { clearAllGoals, userProgress, getLevelTitle, getLevelIcon, getXPForNextLevel, getCurrentLevelXP } = useGoals();
@@ -90,6 +94,13 @@ export function SettingsScreen() {
   };
 
   const handlePrivacy = () => {
+    if (Platform.OS === "ios") {
+      Alert.alert("Gizlilik Politikası", "Hedefler, ilerleme ve ayarlar cihazınızda saklanır; geliştiricinin sunucusuna gönderilmez. Google AdMob, reklam sunmak ve ölçmek için cihaz ve reklam etkileşim bilgilerini kendi gizlilik politikasına göre işleyebilir. Reklamlar kişiselleştirilmemiş olarak istenir. Gerektiğinde reklam gizlilik tercihlerinizi ayarlardan değiştirebilirsiniz.", [
+        { text: "Google Gizlilik Politikası", onPress: () => { void Linking.openURL("https://policies.google.com/privacy"); } },
+        { text: "Tamam" },
+      ]);
+      return;
+    }
     Alert.alert(
       "Gizlilik Politikası",
       "Gizlilik Politikası\n\n" +
@@ -349,6 +360,21 @@ export function SettingsScreen() {
             <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
           </TouchableOpacity>
           
+          {Platform.OS === "ios" && adsPrivacyRequired && <>
+            <View style={[s.divider, { backgroundColor: colors.border }]} />
+            <TouchableOpacity style={s.settingRow} onPress={async () => {
+              invalidateIosRewardedAd();
+              const updated = await showAdsPrivacyOptions();
+              if (updated) void initializeAds();
+              else Alert.alert("Reklam gizliliği", "Tercihler değiştirilemedi. Reklamlar izin doğrulanana kadar gösterilmez.");
+            }}>
+              <View style={[s.settingIcon, { backgroundColor: "#1a2e2e" }]}>
+                <Ionicons name="shield-checkmark" size={18} color="#34d399" />
+              </View>
+              <ThemedText style={{ flex: 1, marginLeft: 12 }}>Reklam Gizlilik Tercihleri</ThemedText>
+              <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </>}
           <View style={[s.divider, { backgroundColor: colors.border }]} />
           
           <View style={s.settingRow}>

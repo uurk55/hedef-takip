@@ -13,6 +13,31 @@
     },
     "production": {
       "autoIncrement": true
+    },
+    "ios-simulator": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "ios-device-preview": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      }
+    },
+    "ios-testflight": {
+      "distribution": "store",
+      "ios": {
+        "simulator": false
+      }
+    },
+    "ios-production": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "HEDEF_IOS_PRODUCTION": "1"
+      }
     }
   },
   "submit": {

@@ -16,7 +16,8 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.hedeftakip.app"
+      "bundleIdentifier": "com.hedeftakip.app",
+      "buildNumber": "1"
     },
     "android": {
       "versionCode": 2,

@@ -1,7 +1,8 @@
 // src/screens/HomeScreen.tsx
 import React, { useState, useRef } from "react";
-import { View, Pressable, ImageBackground, FlatList, Modal, ScrollView, TouchableOpacity, Alert, useWindowDimensions } from "react-native";
+import { View, Pressable, ImageBackground, FlatList, Modal, ScrollView, TouchableOpacity, Alert, useWindowDimensions, Platform } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemedText } from "../ui/ThemedText";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { styles } from "./home.styles";
@@ -140,6 +141,7 @@ function ProgressBar({ value }: { value: number }) {
 }
 
 export function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
   const { goals, stats, focusGoal, focusGoalId, setFocusGoalId, deleteGoal, addXP, rescueStreak, hasIncompleteGoalToday } = useGoals();
   const { settings, addExtraMotivations, getBonusMotivations, updateSettings } = useSettings();
@@ -285,7 +287,7 @@ export function HomeScreen() {
       {/* Sabit Header */}
       <View style={{ 
         paddingHorizontal: 18, 
-        paddingTop: 22, 
+        paddingTop: Platform.OS === "ios" ? Math.max(22, insets.top + 8) : 22,
         paddingBottom: 12,
         borderBottomWidth: 1,
         borderBottomColor: "rgba(255,255,255,0.06)",

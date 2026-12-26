@@ -8,16 +8,18 @@ import {
   BannerAdSize,
 } from "react-native-google-mobile-ads";
 import { BANNER_AD_UNIT_ID } from "../utils/admob";
+import { usePlatformAdsAllowed } from "../utils/iosAdsConsent";
 
 interface BannerAdProps {
   style?: object;
 }
 
 export function BannerAd({ style }: BannerAdProps) {
+  const allowed = usePlatformAdsAllowed();
   const [adLoaded, setAdLoaded] = useState(false);
   const [adError, setAdError] = useState(false);
 
-  if (adError) {
+  if (!allowed || !BANNER_AD_UNIT_ID || adError) {
     return null; // Hata varsa hiçbir şey gösterme
   }
 

@@ -7,6 +7,7 @@ import {
   View,
   TextInput,
   ScrollView,
+  Platform,
 } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { ThemedText } from "./ThemedText";
@@ -116,7 +117,7 @@ export function AddGoalModal({
                 backgroundColor: tokens.colors.surface.dark,
                 borderColor: "rgba(255,255,255,0.10)",
                 color: tokens.colors.text.primary,
-                fontFamily: tokens.typography.fontFamily.regular,
+                fontFamily: Platform.OS === "ios" ? "Inter_400Regular" : undefined,
               },
             ]}
           />

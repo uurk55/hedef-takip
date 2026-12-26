@@ -1,7 +1,8 @@
 // src/navigation/BottomTabs.tsx
 import { useMemo, useState } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { View, Pressable, StyleSheet } from "react-native";
+import { View, Pressable, StyleSheet, Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 
@@ -16,6 +17,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 const Tab = createBottomTabNavigator();
 
 export function BottomTabs() {
+  const insets = useSafeAreaInsets();
+  const bottomMargin = Platform.OS === "ios" ? insets.bottom : 0;
   const { tokens } = useTheme();
   const [activeTab, setActiveTab] = useState("Ana Sayfa");
 
@@ -30,16 +33,16 @@ export function BottomTabs() {
       tabBarStyle: {
         backgroundColor: tokens.colors.background.dark,
         borderTopColor: "rgba(255,255,255,0.08)",
-        height: 70,
+        height: 70 + bottomMargin,
         paddingTop: 8,
-        paddingBottom: 10,
+        paddingBottom: 10 + bottomMargin,
       },
       tabBarLabelStyle: {
         fontSize: 12,
-        fontFamily: tokens.typography.fontFamily.medium,
+        fontFamily: Platform.OS === "ios" ? "Inter_500Medium" : undefined,
       },
     }),
-    [tokens]
+    [tokens, bottomMargin]
   );
 
   // FAB sadece Ana Sayfa ve Takvim'de görünsün
@@ -103,7 +106,7 @@ export function BottomTabs() {
           onPress={() => navigation.navigate("NewGoal")}
           style={[
             styles.fab,
-            { backgroundColor: tokens.colors.primary, shadowColor: tokens.colors.primary },
+            { backgroundColor: tokens.colors.primary, shadowColor: tokens.colors.primary, bottom: 86 + bottomMargin },
           ]}
         >
           <Ionicons name="add" size={28} color="white" />

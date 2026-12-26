@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect } from "react";
 import type { ComponentProps } from "react";
 import { View, Pressable, TextInput, ScrollView, Switch, Modal, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 
 import { useTheme } from "../theme/ThemeProvider";
@@ -114,6 +115,7 @@ function CardRow({
 }
 
 export function NewGoalScreen() {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route = useRoute<RouteProp<RootStackParamList, "NewGoal">>();
   const { tokens } = useTheme();
@@ -271,7 +273,7 @@ export function NewGoalScreen() {
       keyboardVerticalOffset={0}
     >
       <View
-        style={[styles.screen, { backgroundColor: tokens.colors.background.dark }]}
+        style={[styles.screen, { backgroundColor: tokens.colors.background.dark }, Platform.OS === "ios" && { paddingTop: insets.top, paddingBottom: insets.bottom }]}
       >
         {/* Top bar */}
         <View style={styles.topBar}>
