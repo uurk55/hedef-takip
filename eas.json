@@ -30,6 +30,11 @@
       "distribution": "store",
       "ios": {
         "simulator": false
+      },
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "HEDEF_IOS_PRODUCTION": "0"
       }
     },
     "ios-production": {
