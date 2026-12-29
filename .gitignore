@@ -46,3 +46,7 @@ KEYSTORE_INFO.txt
 
 # local signing config (şifre içeriyor, repoya girmesin)
 android/gradle.properties
+
+
+# Local Firebase config
+google-services*.json

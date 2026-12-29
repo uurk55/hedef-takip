@@ -1,3 +1,4 @@
+import { forgetTelemetryPreferences } from "../utils/telemetry";
 // src/store/settingsStore.tsx
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -166,6 +167,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     try {
       setIsLoading(true);
       await cancelAllNotifications();
+      await forgetTelemetryPreferences();
       await AsyncStorage.clear();
       setSettings(defaultSettings);
     } catch (error) {
@@ -241,3 +243,4 @@ export function useSettings() {
   }
   return context;
 }
+

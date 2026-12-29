@@ -21,8 +21,18 @@ module.exports = ({ config }) => {
     ids.some(id => id === googlePlugin[1].androidAppId || ANDROID_UNITS.includes(id) || id.startsWith(SAMPLE_PUBLISHER)))) {
     throw new Error('iOS production requires separate real iOS AdMob app, banner and rewarded identifiers; Android/demo IDs are not accepted.');
   }
+  const pilot = process.env.HEDEF_ANDROID_ANALYTICS_PILOT === '1';
+  if (pilot && (process.env.EAS_BUILD_PLATFORM === 'ios' || iosProduction)) throw new Error('Android analytics pilot cannot build iOS.');
+  const pilotConfig = process.env.HEDEF_PILOT_GOOGLE_SERVICES;
+  if (pilot) {
+    if (!pilotConfig) throw new Error('Supply HEDEF_PILOT_GOOGLE_SERVICES with the real Firebase Android pilot config.');
+    const data = JSON.parse(require('node:fs').readFileSync(pilotConfig, 'utf8'));
+    if (!data.client?.some(c => c.client_info?.android_client_info?.package_name === 'com.hedeftakip.app.analytics'))
+      throw new Error('Firebase config does not register the exact pilot Android package.');
+  }
   return {
     ...config,
+    ...(pilot ? {name:'Hedef Takip - Test',version:'1.0.3',android:{...config.android,package:'com.hedeftakip.app.analytics',versionCode:3,googleServicesFile:pilotConfig}} : {}),
     ios: {
       ...config.ios,
       icon: './assets/icon-ios.png',
@@ -38,9 +48,10 @@ module.exports = ({ config }) => {
         ],
       },
     },
-    plugins: config.plugins.map(p => Array.isArray(p) && p[0] === 'react-native-google-mobile-ads'
-      ? [p[0], { ...p[1], iosAppId: iosApp, ...(iosProduction ? { delayAppMeasurementInit: true } : {}) }]
-      : p),
-    extra: { ...config.extra, iosTestAds: !iosProduction, iosAdMobBannerId: banner, iosAdMobRewardedId: reward },
+    plugins: [...config.plugins.map(p => Array.isArray(p) && p[0] === 'react-native-google-mobile-ads'
+      ? [p[0], { ...p[1], iosAppId: iosApp, ...(iosProduction ? { delayAppMeasurementInit: true } : {}), ...(pilot ? {androidAppId:'ca-app-pub-3940256099942544~3347511713',delayAppMeasurementInit:true}: {}) }]
+      : p), ...(pilot ? ['@react-native-firebase/app','@react-native-firebase/crashlytics'] : [])],
+    extra: { ...config.extra, androidAnalyticsPilot:pilot, iosTestAds: !iosProduction, iosAdMobBannerId: banner, iosAdMobRewardedId: reward },
   };
 };
+

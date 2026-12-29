@@ -11,6 +11,7 @@ import {
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { canRequestPlatformAds } from './iosAdsConsent';
+import { isAndroidAnalyticsPilot } from './buildVariant';
 
 // Reklam ID'leri
 const AD_IDS = {
@@ -31,10 +32,10 @@ const iosExtra = Constants.expoConfig?.extra;
 const IOS_TEST = IS_DEV || iosExtra?.iosTestAds !== false;
 export const BANNER_AD_UNIT_ID = IS_IOS
   ? (IOS_TEST ? AD_IDS.BANNER_TEST : String(iosExtra?.iosAdMobBannerId ?? ''))
-  : (IS_DEV ? AD_IDS.BANNER_TEST : AD_IDS.BANNER);
+  : (IS_DEV || isAndroidAnalyticsPilot ? AD_IDS.BANNER_TEST : AD_IDS.BANNER);
 export const REWARDED_AD_UNIT_ID = IS_IOS
   ? (IOS_TEST ? AD_IDS.REWARDED_TEST : String(iosExtra?.iosAdMobRewardedId ?? ''))
-  : (IS_DEV ? AD_IDS.REWARDED_TEST : AD_IDS.REWARDED);
+  : (IS_DEV || isAndroidAnalyticsPilot ? AD_IDS.REWARDED_TEST : AD_IDS.REWARDED);
 
 let iosPrivacyGeneration = 0;
 export function invalidateIosRewardedAd() {
@@ -167,3 +168,4 @@ export async function initializeAds(): Promise<void> {
     console.log('AdMob başlatma hatası:', error);
   }
 }
+

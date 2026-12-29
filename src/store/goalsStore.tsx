@@ -1,3 +1,5 @@
+import { telemetryAvailable, telemetryConsentEpoch, trackTelemetry } from "../utils/telemetry";
+import { compareCommittedGoals } from "../utils/telemetryCore";
 // src/store/goalsStore.tsx
 import React, {
   createContext,
@@ -186,6 +188,8 @@ const defaultUserProgress: UserProgress = {
 export function GoalsProvider({ children }: { children: React.ReactNode }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const savedSnapshot = React.useRef<Goal[]|null>(null);
+  const saveQueue = React.useRef(Promise.resolve());
 
   const [focusGoalId, _setFocusGoalId] = useState<string | null>(null);
   const [focusHydrated, setFocusHydrated] = useState(false);
@@ -262,7 +266,20 @@ export function GoalsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    saveGoals(goals);
+    if (!telemetryAvailable) { void saveGoals(goals); return; }
+    const permit = telemetryConsentEpoch();
+    // The existing local data is preserved. Only successful new saves count.
+    const persist = async () => {
+      await saveGoals(goals);
+      const previous = savedSnapshot.current;
+      savedSnapshot.current = goals;
+      if (!previous || permit===null || permit!==telemetryConsentEpoch()) return;
+      const signals = compareCommittedGoals(previous, goals);
+      if (signals.added) void trackTelemetry('goal_saved');
+      if (signals.steps) void trackTelemetry('step_completed');
+      if (signals.completed) void trackTelemetry('goal_completed');
+    };
+    saveQueue.current = saveQueue.current.then(persist,persist).catch(()=>{});
   }, [goals, hydrated]);
 
   useEffect(() => {
@@ -615,3 +632,4 @@ export function useGoalById(id: string) {
   const { goals } = useGoals();
   return useMemo(() => goals.find((g) => g.id === id), [goals, id]);
 }
+

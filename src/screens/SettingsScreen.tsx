@@ -1,3 +1,4 @@
+import { telemetryAvailable, useTelemetryPreferences, changeTelemetryPreference } from "../utils/telemetry";
 // src/screens/SettingsScreen.tsx
 import React, { useState } from "react";
 import {
@@ -28,6 +29,7 @@ const BUILD_NUMBER = "1";
 
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const telemetry = useTelemetryPreferences();
   const adsPrivacyRequired = useAdsPrivacyRequired();
   const { tokens } = useTheme();
   const { settings, updateSettings, resetAllData, updateUserName, updateDailyReminderTime } = useSettings();
@@ -94,6 +96,13 @@ export function SettingsScreen() {
   };
 
   const handlePrivacy = () => {
+    if (telemetryAvailable) {
+      Alert.alert("Gizlilik Politikası","Hedef adları, açıklamaları ve kişisel ilerleme cihazda saklanır. İsterseniz genel kullanım olayları ve teknik tanı bilgileri Firebase'e iletilebilir. Her iki tercih varsayılan kapalıdır ve bağımsız olarak değiştirilebilir. Firebase teknik kurulum tanımlayıcıları kullanabilir. AdMob reklamları ayrıdır.",[
+        {text:"Google Gizlilik Politikası",onPress:()=>{void Linking.openURL("https://policies.google.com/privacy");}},
+        {text:"Tamam"},
+      ]);
+      return;
+    }
     if (Platform.OS === "ios") {
       Alert.alert("Gizlilik Politikası", "Hedefler, ilerleme ve ayarlar cihazınızda saklanır; geliştiricinin sunucusuna gönderilmez. Google AdMob, reklam sunmak ve ölçmek için cihaz ve reklam etkileşim bilgilerini kendi gizlilik politikasına göre işleyebilir. Reklamlar kişiselleştirilmemiş olarak istenir. Gerektiğinde reklam gizlilik tercihlerinizi ayarlardan değiştirebilirsiniz.", [
         { text: "Google Gizlilik Politikası", onPress: () => { void Linking.openURL("https://policies.google.com/privacy"); } },
@@ -386,6 +395,28 @@ export function SettingsScreen() {
           </View>
         </View>
 
+        {telemetryAvailable && <>
+          <ThemedText color="secondary" style={s.sectionTitle}>İSTEĞE BAĞLI VERİ PAYLAŞIMI</ThemedText>
+          <View style={[s.settingsGroup,{backgroundColor:colors.surface}]}>
+            <View style={s.settingRow}>
+              <View style={{flex:1,marginRight:12}}>
+                <ThemedText>Kullanım istatistikleri</ThemedText>
+                <ThemedText color="secondary" style={{fontSize:12}}>Yalnız kişisel içerik içermeyen genel işlem ve ekran olayları. Hedef metni gönderilmez.</ThemedText>
+              </View>
+              <Switch accessibilityLabel="Kullanım istatistikleri" disabled={!telemetry.ready||telemetry.busy} value={telemetry.analytics} onValueChange={v=>{void changeTelemetryPreference("analytics",v);}} />
+            </View>
+            <View style={[s.divider,{backgroundColor:colors.border}]} />
+            <View style={s.settingRow}>
+              <View style={{flex:1,marginRight:12}}>
+                <ThemedText>Hata raporları</ThemedText>
+                <ThemedText color="secondary" style={{fontSize:12}}>Uygulama çökmelerini ve teknik tanı bilgilerini paylaş.</ThemedText>
+              </View>
+              <Switch accessibilityLabel="Hata raporları" disabled={!telemetry.ready||telemetry.busy} value={telemetry.diagnostics} onValueChange={v=>{void changeTelemetryPreference("diagnostics",v);}} />
+            </View>
+            {telemetry.error&&<ThemedText color="secondary" style={{padding:12}}>Veri paylaşımı kapalı. Tercihler doğrulanamadı.</ThemedText>}
+          </View>
+        </>}
+
         {/* TEHLİKELİ BÖLGE */}
         <View style={[s.dangerGroup, { backgroundColor: colors.surface }]}>
           <TouchableOpacity style={s.settingRow} onPress={handleResetData}>
@@ -674,3 +705,4 @@ const s = StyleSheet.create({
     alignItems: "center",
   },
 });
+

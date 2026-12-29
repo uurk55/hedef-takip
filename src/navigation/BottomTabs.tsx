@@ -1,5 +1,6 @@
+import { trackTelemetry, useTelemetryPreferences } from "../utils/telemetry";
 // src/navigation/BottomTabs.tsx
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { View, Pressable, StyleSheet, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,6 +22,11 @@ export function BottomTabs() {
   const bottomMargin = Platform.OS === "ios" ? insets.bottom : 0;
   const { tokens } = useTheme();
   const [activeTab, setActiveTab] = useState("Ana Sayfa");
+  const preferences=useTelemetryPreferences();
+  useEffect(()=>{
+    const section=({"Ana Sayfa":"home","Takvim":"calendar","Raporlar":"reports","Ayarlar":"settings"} as Record<string,string>)[activeTab];
+    if(preferences.ready&&preferences.analytics&&section) void trackTelemetry("section_view",{section});
+  },[activeTab,preferences.analytics,preferences.ready]);
 
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -132,3 +138,4 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
 });
+

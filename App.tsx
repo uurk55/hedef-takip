@@ -8,6 +8,7 @@ import { GoalsProvider } from "./src/store/goalsStore";
 import { SettingsProvider } from "./src/store/settingsStore";
 import { XPToast } from "./src/ui/XPToast";
 import { initializeAds } from "./src/utils/admob";
+import { initializeTelemetry } from "./src/utils/telemetry";
 
 export default function App() {
   const fontsLoaded = useLoadFonts();
@@ -15,6 +16,7 @@ export default function App() {
   // AdMob'u başlat
   useEffect(() => {
     initializeAds();
+    void initializeTelemetry();
   }, []);
 
   if (!fontsLoaded) {
@@ -39,3 +41,4 @@ export default function App() {
     </ThemeProvider>
   );
 }
+
